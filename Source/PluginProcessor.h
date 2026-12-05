@@ -82,7 +82,7 @@ private:
     {
         std::atomic<float> *used, *on, *type, *freq, *gain, *q, *slope, *placement,
                            *dynOn, *thresh, *ratio, *range, *attack, *release, *knee, *dynMode, *dynTarget,
-                           *pLF, *pLB, *pLA, *pHF, *pHBW, *pHB, *pHAF, *pHA;
+                           *pLF, *pLB, *pLA, *pHF, *pHBW, *pHB, *pHAF, *pHA, *pHC;
     };
     std::array<BandParams, lumen::numSlots> bp {};
     std::atomic<float> *outGain = nullptr, *character = nullptr, *dynEnable = nullptr;
