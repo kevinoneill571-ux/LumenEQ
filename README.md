@@ -16,6 +16,13 @@ cmake --build build-release --target LumenEQ_AU LumenEQ_VST3 -j8
 
 JUCE 8.0.9 is downloaded automatically unless a checkout exists at `./JUCE` (or `-DJUCE_DIR=...`).
 
+## AAX (Pro Tools)
+
+`cmake --build build-universal --target LumenEQ_AAX` builds `Lumen EQ.aaxplugin` (JUCE bundles the AAX SDK).
+Retail Pro Tools only loads AAX plug-ins signed with PACE's wraptool, which needs an Avid developer
+account and a PACE (iLok) signing account. Until it is signed, the AAX loads only in the Pro Tools
+Developer build, so it is not part of the installer or releases yet.
+
 ## Installer (for other people)
 
 Download `LumenEQ-<version>.pkg` from the [latest release](https://github.com/kevinoneill571-ux/LumenEQ/releases/latest) and open it.
