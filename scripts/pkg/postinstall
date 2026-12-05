@@ -1,0 +1,4 @@
+#!/bin/sh
+# Make hosts rescan Audio Units right away.
+killall -9 AudioComponentRegistrar >/dev/null 2>&1 || true
+exit 0

@@ -1,0 +1,7 @@
+# Local JUCE checkout (CMake fetches JUCE 8.0.9 automatically when absent)
+/JUCE/
+# Build output
+/build*/
+/dist/
+.DS_Store
+*.pkg

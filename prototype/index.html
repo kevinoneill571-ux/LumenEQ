@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LUMEN EQ — UI Prototype</title>
+<style>
+  :root{
+    --bg:#0d1014; --panel:#161a20; --panel2:#1c2129; --line:#2a313b; --text:#c9d2dc; --dim:#6f7b88;
+    --accent:#4fc3ff; --amber:#f0b44c; --cream:#e7dcc4; --cream-dark:#b9ab8c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:#07090b;color:var(--text);font:12px/1.3 -apple-system,"Inter","Segoe UI",sans-serif;user-select:none}
+  body{display:flex;justify-content:center;padding:24px}
+  #plugin{width:1240px;background:var(--bg);border:1px solid #222831;border-radius:8px;overflow:hidden;box-shadow:0 20px 60px #000a}
+  /* top bar */
+  #top{height:38px;display:flex;align-items:center;gap:10px;padding:0 12px;background:linear-gradient(#1b2028,#14181e);border-bottom:1px solid var(--line)}
+  .logo{font-weight:800;letter-spacing:3px;color:#fff;margin-right:6px}
+  .logo span{color:var(--accent)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+  .seg button{background:transparent;border:0;color:var(--dim);padding:4px 8px;font-size:11px;cursor:pointer}
+  .seg button.on{background:#26303c;color:#fff}
+  select,.btn{background:#1f252e;border:1px solid var(--line);color:var(--text);border-radius:4px;padding:3px 6px;font-size:11px;cursor:pointer}
+  .btn.on{border-color:var(--accent);color:var(--accent)}
+  .lbl{color:var(--dim);font-size:10px;text-transform:uppercase;letter-spacing:1px}
+  .grow{flex:1}
+  /* display */
+  #displayWrap{position:relative;display:flex;height:430px;border-bottom:1px solid var(--line)}
+  #display{flex:1;display:block;cursor:crosshair}
+  #meter{width:22px;background:#0a0c0f;border-left:1px solid var(--line)}
+  #hint{position:absolute;left:12px;bottom:8px;color:#55606c;font-size:10px;pointer-events:none}
+  /* panel */
+  #panel{height:212px;display:flex;background:var(--panel)}
+  #bandList{width:118px;border-right:1px solid var(--line);padding:8px;overflow:auto}
+  .chip{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:4px;cursor:pointer;color:var(--dim);margin-bottom:2px;font-size:11px}
+  .chip.sel{background:#232a34;color:#fff}
+  .chip i{width:9px;height:9px;border-radius:50%;display:inline-block}
+  .chip .d{margin-left:auto;font-size:9px;color:var(--amber)}
+  #editor{flex:1;display:flex;padding:10px 12px;gap:14px;overflow:hidden}
+  .empty{margin:auto;color:var(--dim)}
+  .sect{display:flex;flex-direction:column;gap:8px}
+  .sect h4{margin:0;white-space:nowrap;font-size:10px;letter-spacing:1.5px;color:var(--dim);font-weight:600;text-transform:uppercase;display:flex;align-items:center;gap:8px}
+  .row{display:flex;gap:8px;align-items:flex-start}
+  .ctl{display:flex;flex-direction:column;gap:3px}
+  .vsep{width:1px;background:var(--line);align-self:stretch}
+  /* knobs */
+  .knob{display:flex;flex-direction:column;align-items:center;width:58px;cursor:ns-resize}
+  .knob .kl{font-size:10px;color:var(--dim);letter-spacing:.5px;text-transform:uppercase;margin-bottom:2px;white-space:nowrap}
+  .knob .kv{font-size:11px;color:#e8eef5;margin-top:2px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .knob.disabled{opacity:.3;pointer-events:none}
+  /* dynamic section */
+  .dyn.off .knob,.dyn.off canvas.tc{opacity:.3;pointer-events:none}
+  .toggle{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:10px;letter-spacing:1.5px;color:var(--dim)}
+  .toggle b{width:26px;height:14px;border-radius:7px;background:#2a313b;position:relative;transition:.15s}
+  .toggle b:after{content:"";position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:#8893a0;transition:.15s}
+  .toggle.on{color:var(--amber)} .toggle.on b{background:#5a4318} .toggle.on b:after{left:14px;background:var(--amber)}
+  canvas.tc{background:#0c0f13;border:1px solid var(--line);border-radius:4px}
+  /* vintage faceplate */
+  .vintage-plate{background:linear-gradient(#ece2cb,#d9cdb1);border-radius:6px;padding:8px 12px 6px;box-shadow:inset 0 1px 0 #fff8,inset 0 -2px 0 #0003;display:flex;gap:16px;color:#2b2520;position:relative}
+  .vintage-plate .screw{position:absolute;width:8px;height:8px;border-radius:50%;background:radial-gradient(#aaa,#555)}
+  .vintage-plate h5{margin:0 0 4px;font:700 9px/1 Georgia,serif;letter-spacing:2px;text-align:center;color:#3a2f25;border-bottom:1px solid #8a7a5e;padding-bottom:3px}
+  .vintage-plate .knob .kl{color:#3a2f25;font-family:Georgia,serif;font-weight:700}
+  .vintage-plate .knob .kv{color:#5b4a35}
+  .vgroup{display:flex;flex-direction:column}
+  .vgroup .row{gap:2px}
+  .dgrid{display:grid;grid-template-columns:repeat(3,58px);gap:2px 6px}
+  .badge{font-size:9px;padding:1px 5px;border-radius:3px;background:#3d2f12;color:var(--amber);letter-spacing:1px}
+</style>
+</head>
+<body>
+<div id="plugin">
+  <div id="top">
+    <div class="logo">LUMEN<span>·</span>EQ</div>
+    <select id="preset">
+      <option value="default">Default Setting</option>
+      <option value="kick">Pultec Kick Trick (dynamic low boost)</option>
+      <option value="vocal">Vocal: Dynamic De-ess + Air</option>
+      <option value="bus">Mix Bus: Passive Air + Tame Mids</option>
+      <option value="empty">Empty</option>
+    </select>
+    <span class="lbl">Character</span>
+    <div class="seg" id="charSeg"><button class="on">Clean</button><button>Subtle</button><button>Warm</button></div>
+    <span class="lbl">Mode</span>
+    <select id="procMode"><option>Zero Latency</option><option selected>Natural Phase</option><option>Linear Phase</option></select>
+    <div class="grow"></div>
+    <span class="lbl">Analyzer</span>
+    <div class="seg" id="anSeg"><button>Off</button><button>Pre</button><button class="on">Pre+Post</button></div>
+    <span class="lbl">Range</span>
+    <div class="seg" id="rangeSeg"><button>3</button><button>6</button><button class="on">12</button><button>30</button></div>
+    <span class="lbl">Out</span><span id="outVal" style="width:46px;color:#fff">0.0 dB</span>
+  </div>
+  <div id="displayWrap">
+    <canvas id="display"></canvas>
+    <canvas id="meter"></canvas>
+    <div id="hint">Double-click: add band · Drag: freq/gain · Wheel: Q · Shift+Wheel or drag ◆: dynamic range · Shift-drag: fine · Del: remove · Alt-click: bypass</div>
+  </div>
+  <div id="panel">
+    <div id="bandList"></div>
+    <div id="editor"></div>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+//  DSP model (display only) — RBJ biquads evaluated on a log frequency grid
+// =====================================================================
+const FMIN = 10, FMAX = 30000, N = 480, FS = 96000;
+const FREQS = new Float64Array(N), CW = new Float64Array(N), C2W = new Float64Array(N);
+for (let i = 0; i < N; i++) {
+  const f = FMIN * Math.pow(FMAX / FMIN, i / (N - 1));
+  const w = 2 * Math.PI * f / FS;
+  FREQS[i] = f; CW[i] = Math.cos(w); C2W[i] = Math.cos(2 * w);
+}
+const PTS_PER_OCT = (N - 1) / Math.log2(FMAX / FMIN);
+
+function design(type, f, g, q) {
+  f = Math.min(f, FS * 0.49);
+  const A = Math.pow(10, g / 40), w0 = 2 * Math.PI * f / FS, cs = Math.cos(w0), sn = Math.sin(w0);
+  const al = sn / (2 * q);
+  let b0, b1, b2, a0, a1, a2;
+  switch (type) {
+    case 'peak':  b0 = 1 + al * A; b1 = -2 * cs; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cs; a2 = 1 - al / A; break;
+    case 'ls': { const s = 2 * Math.sqrt(A) * al;
+      b0 = A * ((A + 1) - (A - 1) * cs + s); b1 = 2 * A * ((A - 1) - (A + 1) * cs); b2 = A * ((A + 1) - (A - 1) * cs - s);
+      a0 = (A + 1) + (A - 1) * cs + s; a1 = -2 * ((A - 1) + (A + 1) * cs); a2 = (A + 1) + (A - 1) * cs - s; break; }
+    case 'hs': { const s = 2 * Math.sqrt(A) * al;
+      b0 = A * ((A + 1) + (A - 1) * cs + s); b1 = -2 * A * ((A - 1) + (A + 1) * cs); b2 = A * ((A + 1) + (A - 1) * cs - s);
+      a0 = (A + 1) - (A - 1) * cs + s; a1 = 2 * ((A - 1) - (A + 1) * cs); a2 = (A + 1) - (A - 1) * cs - s; break; }
+    case 'lp':  b0 = (1 - cs) / 2; b1 = 1 - cs; b2 = b0; a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al; break;
+    case 'hp':  b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = b0; a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al; break;
+    case 'bp':  b0 = al; b1 = 0; b2 = -al; a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al; break;
+    case 'notch': b0 = 1; b1 = -2 * cs; b2 = 1; a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al; break;
+    case 'lp1': { const K = Math.tan(w0 / 2); b0 = K / (K + 1); b1 = b0; b2 = 0; a0 = 1; a1 = (K - 1) / (K + 1); a2 = 0; break; }
+    case 'hp1': { const K = Math.tan(w0 / 2); b0 = 1 / (K + 1); b1 = -b0; b2 = 0; a0 = 1; a1 = (K - 1) / (K + 1); a2 = 0; break; }
+  }
+  return [b0, b1, b2, a0, a1, a2];
+}
+function addStage(c, out) {
+  const [b0, b1, b2, a0, a1, a2] = c;
+  const nb = b0*b0 + b1*b1 + b2*b2, nb1 = 2*(b0*b1 + b1*b2), nb2 = 2*b0*b2;
+  const na = a0*a0 + a1*a1 + a2*a2, na1 = 2*(a0*a1 + a1*a2), na2 = 2*a0*a2;
+  for (let i = 0; i < N; i++) {
+    const num = nb + nb1 * CW[i] + nb2 * C2W[i], den = na + na1 * CW[i] + na2 * C2W[i];
+    out[i] += 10 * Math.log10(Math.max(num, 1e-30) / Math.max(den, 1e-30));
+  }
+}
+function cutStages(kind, f, q, slope) {
+  const n = slope / 6, pairs = Math.floor(n / 2), st = [];
+  const qs = [];
+  for (let k = 0; k < pairs; k++)
+    qs.push(n % 2 === 0 ? 1 / (2 * Math.sin((2 * k + 1) * Math.PI / (2 * n))) : 1 / (2 * Math.cos((k + 1) * Math.PI / n)));
+  if (qs.length) { const mi = qs.indexOf(Math.max(...qs)); qs[mi] *= q / 0.7071; }
+  qs.forEach(qq => st.push(design(kind, f, 0, qq)));
+  if (n % 2) st.push(design(kind + '1', f, 0, 0.7071));
+  return st;
+}
+
+// ---- Pultec-style passive program EQ model ------------------------
+const P_LF = [20, 30, 60, 100], P_HF = [3000, 4000, 5000, 8000, 10000, 12000, 16000], P_HAF = [5000, 10000, 20000];
+const pultecLowBoostDb = v => v * 1.35;   // 0..10 → 0..13.5 dB
+const pultecLowAttDb   = v => v * 1.75;   // 0..10 → 0..17.5 dB
+const pultecHiBoostDb  = v => v * 1.8;    // 0..10 → 0..18 dB
+const pultecHiAttDb    = v => v * 1.6;    // 0..10 → 0..16 dB
+const pultecBwQ = bw => 2.5 * Math.pow(0.35 / 2.5, bw / 10); // sharp(0)→broad(10)
+function pultecStages(p, dynLow, dynHigh) {
+  const st = [];
+  const lb = Math.max(0, pultecLowBoostDb(p.lb) + dynLow), la = pultecLowAttDb(p.la);
+  // Boost: resonant low shelf. Atten: broader shelf whose corner sits higher,
+  // so boost+atten together yields the classic "bump then dip" curve.
+  if (lb > 0.01) st.push(design('ls', p.lf * 1.6, lb, 0.75));
+  if (la > 0.01) st.push(design('ls', p.lf * 2.8, -la, 0.42));
+  const hb = Math.max(0, pultecHiBoostDb(p.hb) + dynHigh);
+  if (hb > 0.01) st.push(design('peak', p.hf, hb, pultecBwQ(p.hbw)));
+  const ha = pultecHiAttDb(p.ha);
+  if (ha > 0.01) st.push(design('hs', p.haf * 0.75, -ha, 0.6));
+  return st;
+}
+
+const SHAPES = [
+  ['bell', 'Bell'], ['ls', 'Low Shelf'], ['hs', 'High Shelf'], ['lc', 'Low Cut'], ['hc', 'High Cut'],
+  ['notch', 'Notch'], ['bp', 'Band Pass'], ['tilt', 'Tilt Shelf'], ['pultec', 'Pultec (Passive EQP)']
+];
+const HAS_GAIN = { bell: 1, ls: 1, hs: 1, tilt: 1 };
+const CAN_DYN = { bell: 1, ls: 1, hs: 1, tilt: 1, pultec: 1 };
+const SLOPES = [6, 12, 18, 24, 36, 48, 72, 96];
+
+function bandStages(b, dyn) {
+  const g = b.gain + dyn;
+  switch (b.type) {
+    case 'bell': return [design('peak', b.freq, g, b.q)];
+    case 'ls': return [design('ls', b.freq, g, b.q)];
+    case 'hs': return [design('hs', b.freq, g, b.q)];
+    case 'tilt': return [design('ls', b.freq, -g / 2, 0.5), design('hs', b.freq, g / 2, 0.5)];
+    case 'lc': return cutStages('hp', b.freq, b.q, b.slope);
+    case 'hc': return cutStages('lp', b.freq, b.q, b.slope);
+    case 'notch': return [design('notch', b.freq, 0, b.q)];
+    case 'bp': return [design('bp', b.freq, 0, b.q)];
+    case 'pultec': return pultecStages(b.p, b.dyn.target === 'low' ? dyn : 0, b.dyn.target === 'high' ? dyn : 0);
+  }
+  return [];
+}
+function bandResp(b, dyn, out) { out.fill(0); for (const s of bandStages(b, dyn)) addStage(s, out); return out; }
+
+// =====================================================================
+//  State
+// =====================================================================
+const COLORS = ['#ff6b6b', '#ffa94d', '#ffd43b', '#94d82d', '#38d9a9', '#3bc9db', '#4dabf7', '#748ffc', '#9775fa', '#da77f2', '#f783ac', '#ced4da'];
+let bands = [], selId = null, nextId = 1, dbRange = 12, analyzer = 'post', outGain = 0;
+let hover = null, drag = null;
+
+function mkBand(type, freq, gain = 0, q = 1) {
+  const b = {
+    id: nextId++, type, freq, gain, q, slope: 24, on: true, stereo: 'Stereo',
+    color: COLORS[(nextId - 2) % COLORS.length],
+    dyn: { on: false, thresh: -30, ratio: 3, range: -6, attack: 10, release: 120, knee: 6, mode: 'above', target: 'low' },
+    p: { lf: 60, lb: 5, la: 3, hf: 10000, hbw: 6, hb: 3, haf: 20000, ha: 0 },
+    env: 0, level: -90, resp: new Float64Array(N), stat: new Float64Array(N), ext: new Float64Array(N)
+  };
+  if (type === 'lc' || type === 'hc') b.q = 0.7071;
+  return b;
+}
+function loadPreset(name) {
+  bands = []; nextId = 1; selId = null;
+  const add = (t, f, g, q, fn) => { const b = mkBand(t, f, g, q); fn && fn(b); bands.push(b); return b; };
+  if (name === 'default') {
+    add('lc', 30, 0, 0.7071, b => b.slope = 24);
+    add('bell', 280, -3, 1.4, b => Object.assign(b.dyn, { on: true, thresh: -34, range: -5, ratio: 3 }));
+    add('pultec', 60, 0, 1, b => Object.assign(b.p, { lf: 60, lb: 4, la: 3, hf: 12000, hbw: 7, hb: 2.5, haf: 20000, ha: 0 }));
+    add('hs', 11000, 1.5, 0.7);
+  } else if (name === 'kick') {
+    add('pultec', 60, 0, 1, b => { Object.assign(b.p, { lf: 60, lb: 7, la: 5, hf: 5000, hbw: 4, hb: 2, haf: 20000, ha: 0 });
+      Object.assign(b.dyn, { on: true, target: 'low', thresh: -22, ratio: 4, range: -7, attack: 4, release: 90 }); });
+    add('bell', 420, -2.5, 1.2);
+    add('lc', 22, 0, 0.7071, b => b.slope = 36);
+  } else if (name === 'vocal') {
+    add('lc', 85, 0, 0.7071, b => b.slope = 18);
+    add('bell', 320, -2, 1.1, b => Object.assign(b.dyn, { on: true, thresh: -36, range: -4, ratio: 2.5 }));
+    add('bell', 6800, 0, 3.2, b => Object.assign(b.dyn, { on: true, thresh: -46, range: -9, ratio: 6, attack: 1, release: 60 }));
+    add('hs', 12000, 3, 0.7);
+  } else if (name === 'bus') {
+    add('pultec', 30, 0, 1, b => Object.assign(b.p, { lf: 30, lb: 3, la: 2, hf: 12000, hbw: 8, hb: 3, haf: 20000, ha: 1 }));
+    add('bell', 2800, -1.5, 0.9, b => Object.assign(b.dyn, { on: true, thresh: -40, range: -3, ratio: 2 }));
+    add('tilt', 1000, 0.8, 0.5);
+  }
+  selId = bands.length ? bands[0].id : null;
+  if (name === 'kick' || name === 'bus') selId = bands[0].id;
+  buildPanel();
+}
+const selBand = () => bands.find(b => b.id === selId);
+
+// =====================================================================
+//  Synthetic programme material (stand-in for audio input)
+// =====================================================================
+const pre = new Float64Array(N), preDisp = new Float64Array(N).fill(-120), postDisp = new Float64Array(N).fill(-120);
+const total = new Float64Array(N);
+const gauss = (f, fc, sig) => { const o = Math.log2(f / fc) / sig; return Math.exp(-0.5 * o * o); };
+function synth(t) {
+  const beat = 0.5, kp = t % beat, kick = Math.exp(-kp / 0.11);
+  const bar = t % 1, sn = bar >= 0.5 ? Math.exp(-(bar - 0.5) / 0.14) : Math.exp(-(bar + 0.5) / 0.14);
+  const hat = Math.exp(-(t % 0.25) / 0.035);
+  const vox = 0.6 + 0.4 * Math.sin(t * 1.7), sib = Math.pow(Math.max(0, Math.sin(t * 2.3)), 12);
+  for (let i = 0; i < N; i++) {
+    const f = FREQS[i];
+    let base = -40 - 4.5 * Math.log2(Math.max(f, 100) / 100);
+    if (f < 35) base -= 14 * Math.log2(35 / f);
+    if (f > 18000) base -= 30 * Math.log2(f / 18000);
+    let P = Math.pow(10, base / 10);
+    P += Math.pow(10, (-13 - 18 * (1 - kick)) / 10) * gauss(f, 55, 0.45) * kick;
+    P += Math.pow(10, -24 / 10) * gauss(f, 190, 0.5) * sn + Math.pow(10, -36 / 10) * gauss(f, 4000, 1.3) * sn;
+    P += Math.pow(10, -40 / 10) * gauss(f, 10000, 0.7) * hat;
+    P += Math.pow(10, -34 / 10) * vox * (gauss(f, 520, 0.35) + 0.6 * gauss(f, 1500, 0.3) + 0.4 * gauss(f, 2900, 0.25));
+    P += Math.pow(10, -32 / 10) * sib * gauss(f, 6800, 0.4);
+    pre[i] = 10 * Math.log10(P) + (Math.random() - 0.5) * 3;
+  }
+}
+// Detector: band-limited level of the input around the band (pre-EQ side-chain)
+function detectorLevel(b) {
+  let s = 0, ws = 0;
+  const lowSide = b.type === 'ls' || (b.type === 'pultec' && b.dyn.target === 'low');
+  const highSide = b.type === 'hs' || (b.type === 'pultec' && b.dyn.target === 'high');
+  const fc = b.type === 'pultec' ? (b.dyn.target === 'low' ? b.p.lf * 1.6 : b.p.hf) : b.freq;
+  const sig = Math.max(0.12, 0.75 / Math.max(b.q, 0.1));
+  for (let i = 0; i < N; i++) {
+    const f = FREQS[i]; let w;
+    if (lowSide) w = f <= fc ? 1 : gauss(f, fc, 0.35);
+    else if (highSide) w = f >= fc ? 1 : gauss(f, fc, 0.35);
+    else w = gauss(f, fc, sig);
+    s += Math.pow(10, pre[i] / 10) * w; ws += w;
+  }
+  return 10 * Math.log10(s / Math.max(ws, 1e-9));
+}
+// Static gain computer (soft knee). Returns dynamic gain in dB (sign follows range).
+function gainComputer(d, lvl) {
+  const over = d.mode === 'above' ? lvl - d.thresh : d.thresh - lvl;
+  const K = d.knee, slope = 1 - 1 / d.ratio;
+  let amt;
+  if (2 * over < -K) amt = 0;
+  else if (K > 0 && Math.abs(2 * over) <= K) amt = slope * Math.pow(over + K / 2, 2) / (2 * K);
+  else amt = slope * over;
+  amt = Math.min(Math.max(amt, 0), Math.abs(d.range));
+  return Math.sign(d.range) * amt;
+}
+
+// =====================================================================
+//  Display
+// =====================================================================
+const cv = document.getElementById('display'), ctx = cv.getContext('2d');
+const mv = document.getElementById('meter'), mctx = mv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = window.devicePixelRatio || 1;
+  const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+  cv.width = W * DPR; cv.height = H * DPR; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const m = mv.getBoundingClientRect(); mv.width = m.width * DPR; mv.height = m.height * DPR; mctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+const PADY = 22;
+const fx = f => Math.log(f / FMIN) / Math.log(FMAX / FMIN) * W;
+const xf = x => FMIN * Math.pow(FMAX / FMIN, x / W);
+const gy = db => H / 2 - db / dbRange * (H / 2 - PADY);
+const yg = y => (H / 2 - y) / (H / 2 - PADY) * dbRange;
+const ay = db => (-db / 96) * (H - 16) + 4; // analyzer scale 0..-96 dBFS
+const fmtF = f => f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 1 : 2) + ' kHz' : f.toFixed(f < 100 ? 1 : 0) + ' Hz';
+const fmtDb = d => (d > 0 ? '+' : '') + d.toFixed(1) + ' dB';
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+function handles(b) {
+  if (b.type === 'pultec') return [
+    { k: 'L', x: fx(b.p.lf), y: gy(pultecLowBoostDb(b.p.lb)) },
+    { k: 'H', x: fx(b.p.hf), y: gy(pultecHiBoostDb(b.p.hb)) }];
+  return [{ k: 'N', x: fx(b.freq), y: gy(HAS_GAIN[b.type] ? b.gain : 0) }];
+}
+function rangeHandle(b) {
+  if (!b.dyn.on || !CAN_DYN[b.type]) return null;
+  const h = handles(b).find(h => b.type !== 'pultec' || (b.dyn.target === 'low' ? h.k === 'L' : h.k === 'H'));
+  const base = yg(h.y);
+  return { x: h.x, y: gy(base + b.dyn.range), y0: h.y };
+}
+function curvePath(arr, off = 0) {
+  ctx.beginPath();
+  for (let i = 0; i < N; i++) { const x = fx(FREQS[i]), y = gy(arr[i] + off); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+}
+
+function drawGrid() {
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#11161c'); g.addColorStop(1, '#0a0d11');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.lineWidth = 1; ctx.font = '10px -apple-system,sans-serif';
+  for (let d = 10; d <= 20000; d *= 10) for (let m = 1; m < 10; m++) {
+    const f = d * m; if (f < 20 || f > 20000) continue;
+    const x = Math.round(fx(f)) + .5;
+    ctx.strokeStyle = m === 1 ? '#232b35' : '#161c23';
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+  }
+  ctx.fillStyle = '#4f5a66'; ctx.textAlign = 'center';
+  [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].forEach(f =>
+    ctx.fillText(f >= 1000 ? f / 1000 + 'k' : f, fx(f), H - 5));
+  const step = { 3: 1, 6: 1, 12: 3, 30: 6 }[dbRange];
+  ctx.textAlign = 'right';
+  for (let d = -dbRange; d <= dbRange; d += step) {
+    const y = Math.round(gy(d)) + .5;
+    ctx.strokeStyle = d === 0 ? '#2f3946' : '#182029';
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    ctx.fillStyle = '#c6a25a'; ctx.fillText((d > 0 ? '+' : '') + d, W - 4, y - 2);
+  }
+  ctx.textAlign = 'left'; ctx.fillStyle = '#3a4550';
+  for (let d = -12; d >= -84; d -= 12) ctx.fillText(d, 4, ay(d) + 3);
+}
+function drawSpectrum() {
+  if (analyzer === 'off') return;
+  ctx.beginPath();
+  for (let i = 0; i < N; i++) { const x = fx(FREQS[i]), y = ay(preDisp[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  if (analyzer === 'pre') {
+    ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+    ctx.fillStyle = '#3a5a7a40'; ctx.fill();
+    return;
+  }
+  ctx.strokeStyle = '#5a6a7a70'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.beginPath();
+  for (let i = 0; i < N; i++) { const x = fx(FREQS[i]), y = ay(postDisp[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#4fa3ff55'); g.addColorStop(1, '#1d3d6a10');
+  ctx.fillStyle = g; ctx.fill();
+}
+function drawBands() {
+  const z = gy(0);
+  for (const b of bands) {
+    if (!b.on) continue;
+    const isSel = b.id === selId, isHov = hover && hover.b === b;
+    // band fill (current, incl. dynamics)
+    curvePath(b.resp); ctx.lineTo(W, z); ctx.lineTo(0, z); ctx.closePath();
+    ctx.fillStyle = b.color + (isSel ? '38' : isHov ? '28' : '16'); ctx.fill();
+    // dynamic range zone: between static and fully-engaged curves
+    if (b.dyn.on && CAN_DYN[b.type]) {
+      ctx.beginPath();
+      for (let i = 0; i < N; i++) { const x = fx(FREQS[i]), y = gy(b.stat[i]); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+      for (let i = N - 1; i >= 0; i--) ctx.lineTo(fx(FREQS[i]), gy(b.ext[i]));
+      ctx.closePath();
+      ctx.fillStyle = b.color + (isSel ? '30' : '18'); ctx.fill();
+      ctx.setLineDash([3, 3]); ctx.strokeStyle = b.color + '90'; ctx.lineWidth = 1;
+      curvePath(b.ext); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (isSel) { curvePath(b.resp); ctx.strokeStyle = b.color; ctx.lineWidth = 1.2; ctx.stroke(); }
+  }
+  // composite curve
+  curvePath(total, outGain);
+  ctx.strokeStyle = '#fff3c4'; ctx.lineWidth = 2.2; ctx.shadowColor = '#ffd56b80'; ctx.shadowBlur = 6; ctx.stroke(); ctx.shadowBlur = 0;
+}
+function drawNodes() {
+  for (const b of bands) {
+    const isSel = b.id === selId;
+    const rh = rangeHandle(b);
+    if (rh) {
+      // range bar + handle + live gain indicator
+      ctx.strokeStyle = b.color + 'aa'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(rh.x, rh.y0); ctx.lineTo(rh.x, rh.y); ctx.stroke();
+      ctx.fillStyle = b.color; ctx.beginPath();
+      ctx.moveTo(rh.x, rh.y - 5); ctx.lineTo(rh.x + 5, rh.y); ctx.lineTo(rh.x, rh.y + 5); ctx.lineTo(rh.x - 5, rh.y); ctx.closePath(); ctx.fill();
+      const ly = gy(yg(rh.y0) + b.env);
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(rh.x - 9, ly); ctx.lineTo(rh.x + 9, ly); ctx.stroke();
+    }
+    for (const h of handles(b)) {
+      const hov = hover && hover.b === b && hover.k === h.k;
+      const r = hov || isSel ? 9 : 7.5;
+      ctx.globalAlpha = b.on ? 1 : 0.35;
+      if (b.type === 'pultec') {
+        ctx.fillStyle = '#e7dcc4'; ctx.strokeStyle = b.color; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.roundRect(h.x - r, h.y - r, r * 2, r * 2, 3); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = '#2b2520';
+      } else {
+        ctx.fillStyle = b.color; ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#0d1014';
+      }
+      if (isSel) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(h.x, h.y, r + 4, 0, Math.PI * 2); ctx.stroke(); }
+      if (b.dyn.on && CAN_DYN[b.type] && b.type !== 'pultec') {
+        // dynamic activity arc around node (Pro-style ring)
+        const amt = Math.abs(b.env) / Math.max(0.1, Math.abs(b.dyn.range));
+        ctx.strokeStyle = '#f0b44c'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(h.x, h.y, r + 7, -Math.PI / 2, -Math.PI / 2 + amt * Math.PI * 2); ctx.stroke();
+      }
+      ctx.font = 'bold 9px -apple-system,sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(b.type === 'pultec' ? h.k : bands.indexOf(b) + 1, h.x, h.y + 3);
+      ctx.globalAlpha = 1;
+    }
+  }
+}
+function drawTooltip() {
+  if (!hover || drag) return;
+  const b = hover.b; let lines;
+  if (hover.k === 'R') lines = [`Dyn range ${fmtDb(b.dyn.range)}`, `Thresh ${b.dyn.thresh.toFixed(1)} dB`];
+  else if (b.type === 'pultec') lines = hover.k === 'L'
+    ? [`LOW ${b.p.lf} CPS`, `Boost ${b.p.lb.toFixed(1)}  Atten ${b.p.la.toFixed(1)}`]
+    : [`HIGH ${b.p.hf / 1000} KCS`, `Boost ${b.p.hb.toFixed(1)}  BW ${b.p.hbw.toFixed(1)}`];
+  else lines = [`${SHAPES.find(s => s[0] === b.type)[1]}  ${fmtF(b.freq)}`, HAS_GAIN[b.type] ? `${fmtDb(b.gain)}  Q ${b.q.toFixed(2)}` : `Q ${b.q.toFixed(2)}${b.slope && (b.type === 'lc' || b.type === 'hc') ? '  ' + b.slope + ' dB/oct' : ''}`];
+  ctx.font = '11px -apple-system,sans-serif';
+  const w = Math.max(...lines.map(l => ctx.measureText(l).width)) + 14;
+  let x = hover.x + 14, y = hover.y - 40; if (x + w > W) x = hover.x - w - 14; if (y < 4) y = hover.y + 14;
+  ctx.fillStyle = '#000c'; ctx.strokeStyle = b.color; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.roundRect(x, y, w, 34, 4); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; lines.forEach((l, i) => ctx.fillText(l, x + 7, y + 14 + i * 13));
+}
+let outLvl = -90, outPeak = -90;
+function drawMeter() {
+  const w = mv.width / DPR, h = mv.height / DPR;
+  mctx.fillStyle = '#0a0c0f'; mctx.fillRect(0, 0, w, h);
+  const y = v => (1 - (clamp(v, -60, 6) + 60) / 66) * (h - 8) + 4;
+  const g = mctx.createLinearGradient(0, h, 0, 0); g.addColorStop(0, '#2f9e44'); g.addColorStop(.75, '#f2c94c'); g.addColorStop(1, '#e03131');
+  mctx.fillStyle = g; mctx.fillRect(6, y(outLvl), w - 12, h - 4 - y(outLvl));
+  mctx.fillStyle = '#fff'; mctx.fillRect(6, y(outPeak), w - 12, 1.5);
+  mctx.fillStyle = '#e03131'; mctx.fillRect(4, y(0), w - 8, 1);
+}
+
+// =====================================================================
+//  Frame loop
+// =====================================================================
+let last = performance.now(), T = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+  synth(T);
+  total.fill(0);
+  for (const b of bands) {
+    if (CAN_DYN[b.type] && b.dyn.on) {
+      b.level = detectorLevel(b);
+      const target = gainComputer(b.dyn, b.level);
+      // attack when moving toward the range, release when moving back
+      const engaging = Math.abs(target) > Math.abs(b.env);
+      const tau = (engaging ? b.dyn.attack : b.dyn.release) / 1000;
+      b.env += (target - b.env) * (1 - Math.exp(-dt / Math.max(tau, 0.0005)));
+      bandResp(b, 0, b.stat); bandResp(b, b.dyn.range, b.ext);
+    } else { b.env = 0; b.level = -90; }
+    bandResp(b, b.env, b.resp);
+    if (b.on) for (let i = 0; i < N; i++) total[i] += b.resp[i];
+  }
+  let p = 0;
+  for (let i = 0; i < N; i++) {
+    const post = pre[i] + total[i] + outGain;
+    preDisp[i] = pre[i] > preDisp[i] ? pre[i] : preDisp[i] - 45 * dt;
+    postDisp[i] = post > postDisp[i] ? post : postDisp[i] - 45 * dt;
+    p += Math.pow(10, post / 10);
+  }
+  const lv = 10 * Math.log10(p / PTS_PER_OCT * 1.2) - 3;
+  outLvl = lv > outLvl ? lv : outLvl - 30 * dt;
+  outPeak = lv > outPeak ? lv : outPeak - 8 * dt;
+  drawGrid(); drawSpectrum(); drawBands(); drawNodes(); drawTooltip(); drawMeter();
+  panelTick();
+  requestAnimationFrame(frame);
+}
+
+// =====================================================================
+//  Graph interaction
+// =====================================================================
+function hitTest(x, y) {
+  for (let j = bands.length - 1; j >= 0; j--) {
+    const b = bands[j], rh = rangeHandle(b);
+    if (rh && Math.hypot(rh.x - x, rh.y - y) < 8) return { b, k: 'R', x: rh.x, y: rh.y };
+    for (const h of handles(b)) if (Math.hypot(h.x - x, h.y - y) < 11) return { b, k: h.k, x: h.x, y: h.y };
+  }
+  return null;
+}
+const pos = e => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+const nearest = (arr, v) => arr.reduce((a, c) => Math.abs(Math.log(c / v)) < Math.abs(Math.log(a / v)) ? c : a);
+
+cv.addEventListener('pointerdown', e => {
+  const { x, y } = pos(e), h = hitTest(x, y);
+  if (!h) return;
+  if (e.altKey) { h.b.on = !h.b.on; buildPanel(); return; }
+  selId = h.b.id; buildPanel();
+  drag = { ...h, sx: x, sy: y, ox: h.x, oy: h.y };
+  cv.setPointerCapture(e.pointerId);
+});
+cv.addEventListener('pointermove', e => {
+  const { x, y } = pos(e);
+  if (!drag) { hover = hitTest(x, y); cv.style.cursor = hover ? (hover.k === 'R' ? 'ns-resize' : 'grab') : 'crosshair'; return; }
+  const fine = e.shiftKey ? 0.15 : 1;
+  const nx = drag.ox + (x - drag.sx) * fine, ny = drag.oy + (y - drag.sy) * fine;
+  const b = drag.b, f = clamp(xf(nx), 10, 30000), g = clamp(yg(ny), -30, 30);
+  if (drag.k === 'R') b.dyn.range = clamp(g - yg(drag.oy - (drag.oy - rangeHandle(b).y0)) , -30, 30);
+  else if (drag.k === 'L') { b.p.lf = nearest(P_LF, f); b.p.lb = clamp(g / 1.35, 0, 10); }
+  else if (drag.k === 'H') { b.p.hf = nearest(P_HF, f); b.p.hb = clamp(g / 1.8, 0, 10); }
+  else { b.freq = f; if (HAS_GAIN[b.type]) b.gain = g; }
+  hover = { ...drag, x, y };
+  syncPanel();
+});
+cv.addEventListener('pointerup', () => { drag = null; });
+cv.addEventListener('pointerleave', () => { if (!drag) hover = null; });
+cv.addEventListener('dblclick', e => {
+  const { x, y } = pos(e), h = hitTest(x, y);
+  if (h) { // double-click a node resets gain
+    if (h.k === 'N' && HAS_GAIN[h.b.type]) h.b.gain = 0;
+    syncPanel(); return;
+  }
+  const f = xf(x), g = clamp(yg(y), -30, 30);
+  const t = f < 30 ? 'lc' : f > 18000 ? 'hc' : 'bell';
+  const b = mkBand(t, f, t === 'bell' ? g : 0, 1); bands.push(b); selId = b.id; buildPanel();
+});
+cv.addEventListener('wheel', e => {
+  const { x, y } = pos(e), h = hitTest(x, y) || (selId && { b: selBand(), k: 'N' });
+  if (!h || !h.b) return;
+  e.preventDefault();
+  const b = h.b, s = e.deltaY < 0 ? 1 : -1;
+  if (e.shiftKey && b.dyn.on) b.dyn.range = clamp(b.dyn.range - s * 0.5, -30, 30);
+  else if (b.type === 'pultec') {
+    if (h.k === 'H') b.p.hbw = clamp(b.p.hbw + s * 0.5, 0, 10); else b.p.la = clamp(b.p.la + s * 0.5, 0, 10);
+  } else b.q = clamp(b.q * Math.pow(1.08, s), 0.025, 40);
+  syncPanel();
+}, { passive: false });
+window.addEventListener('keydown', e => {
+  if ((e.key === 'Delete' || e.key === 'Backspace') && selId && document.activeElement.tagName !== 'SELECT') {
+    bands = bands.filter(b => b.id !== selId); selId = bands.length ? bands[bands.length - 1].id : null; buildPanel();
+  }
+});
+
+// =====================================================================
+//  Knob control
+// =====================================================================
+class Knob {
+  constructor(o) {
+    this.o = Object.assign({ min: 0, max: 1, log: false, steps: null, bipolar: false, fmt: v => v.toFixed(1), size: 44, style: 'modern', color: '#4fc3ff' }, o);
+    const el = this.el = document.createElement('div'); el.className = 'knob';
+    el.innerHTML = `<div class="kl">${this.o.label}</div><canvas></canvas><div class="kv"></div>`;
+    this.cv = el.querySelector('canvas'); this.kv = el.querySelector('.kv');
+    const s = this.o.size; this.cv.width = s * DPR; this.cv.height = s * DPR; this.cv.style.width = this.cv.style.height = s + 'px';
+    this.c = this.cv.getContext('2d'); this.c.setTransform(DPR, 0, 0, DPR, 0, 0);
+    this.set(this.o.value, true);
+    el.addEventListener('pointerdown', e => {
+      el.setPointerCapture(e.pointerId); const sy = e.clientY, sn = this.n;
+      const mv = ev => this.set(this.fromN(clamp(sn + (sy - ev.clientY) / (ev.shiftKey ? 900 : 160), 0, 1)), false, sn + (sy - ev.clientY) / (ev.shiftKey ? 900 : 160));
+      const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); };
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up);
+    });
+    el.addEventListener('dblclick', () => this.o.def !== undefined && this.set(this.o.def));
+    el.addEventListener('wheel', e => { e.preventDefault(); const st = this.o.steps ? 1 / (this.o.steps.length - 1) : 0.01; this.set(this.fromN(clamp(this.n + (e.deltaY < 0 ? st : -st), 0, 1))); }, { passive: false });
+  }
+  toN(v) { const o = this.o;
+    if (o.steps) return o.steps.indexOf(v) / (o.steps.length - 1);
+    return o.log ? Math.log(v / o.min) / Math.log(o.max / o.min) : (v - o.min) / (o.max - o.min); }
+  fromN(n) { const o = this.o; n = clamp(n, 0, 1);
+    if (o.steps) return o.steps[Math.round(n * (o.steps.length - 1))];
+    return o.log ? o.min * Math.pow(o.max / o.min, n) : o.min + n * (o.max - o.min); }
+  set(v, silent, rawN) {
+    this.v = v; this.n = this.o.steps ? this.toN(v) : clamp(this.toN(v), 0, 1);
+    this.kv.textContent = this.o.fmt(v); this.draw();
+    if (!silent && this.o.onChange) this.o.onChange(v);
+  }
+  draw() {
+    const c = this.c, s = this.o.size, r = s / 2 - 4, cx = s / 2, cy = s / 2 + 1;
+    const a0 = Math.PI * 0.75, a1 = Math.PI * 2.25, a = a0 + this.n * (a1 - a0);
+    c.clearRect(0, 0, s, s);
+    if (this.o.style === 'vintage') {
+      // scale ticks 0..10 (or step labels)
+      c.strokeStyle = '#3a2f25'; c.lineWidth = 1;
+      const nt = this.o.steps ? this.o.steps.length - 1 : 10;
+      for (let i = 0; i <= nt; i++) { const t = a0 + i / nt * (a1 - a0);
+        c.beginPath(); c.moveTo(cx + Math.cos(t) * (r + 1), cy + Math.sin(t) * (r + 1)); c.lineTo(cx + Math.cos(t) * (r + 4), cy + Math.sin(t) * (r + 4)); c.stroke(); }
+      const g = c.createRadialGradient(cx - 4, cy - 5, 2, cx, cy, r - 3); g.addColorStop(0, '#4a4440'); g.addColorStop(1, '#111');
+      c.fillStyle = g; c.beginPath(); c.arc(cx, cy, r - 3, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#f2ead8'; c.lineWidth = 2.5; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(cx + Math.cos(a) * 3, cy + Math.sin(a) * 3); c.lineTo(cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4)); c.stroke();
+      return;
+    }
+    c.lineCap = 'round';
+    c.strokeStyle = '#2a313b'; c.lineWidth = 3.5; c.beginPath(); c.arc(cx, cy, r, a0, a1); c.stroke();
+    const from = this.o.bipolar ? a0 + 0.5 * (a1 - a0) : a0;
+    c.strokeStyle = this.o.color; c.beginPath(); c.arc(cx, cy, r, Math.min(from, a), Math.max(from, a)); c.stroke();
+    const g = c.createLinearGradient(0, 0, 0, s); g.addColorStop(0, '#39424e'); g.addColorStop(1, '#1b2027');
+    c.fillStyle = g; c.beginPath(); c.arc(cx, cy, r - 6, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath();
+    c.moveTo(cx + Math.cos(a) * (r - 14), cy + Math.sin(a) * (r - 14)); c.lineTo(cx + Math.cos(a) * (r - 7), cy + Math.sin(a) * (r - 7)); c.stroke();
+  }
+}
+
+// =====================================================================
+//  Band panel
+// =====================================================================
+const editor = document.getElementById('editor'), bandList = document.getElementById('bandList');
+let K = {}, tcCanvas = null, grCanvas = null;
+function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; }
+function selectCtl(label, opts, val, on) {
+  const w = el('div', 'ctl'); w.appendChild(el('span', 'lbl', label));
+  const s = el('select'); opts.forEach(([v, t]) => { const o = el('option', null, t); o.value = v; if (String(v) === String(val)) o.selected = true; s.appendChild(o); });
+  s.onchange = () => on(s.value); w.appendChild(s); return w;
+}
+function buildList() {
+  bandList.innerHTML = '<div class="lbl" style="margin-bottom:6px">Bands</div>';
+  bands.forEach((b, i) => {
+    const c = el('div', 'chip' + (b.id === selId ? ' sel' : ''));
+    const name = b.type === 'pultec' ? 'Pultec' : SHAPES.find(s => s[0] === b.type)[1];
+    c.innerHTML = `<i style="background:${b.on ? b.color : '#444'}"></i>${i + 1} ${name}${b.dyn.on && CAN_DYN[b.type] ? '<span class="d">DYN</span>' : ''}`;
+    c.onclick = () => { selId = b.id; buildPanel(); };
+    bandList.appendChild(c);
+  });
+  if (!bands.length) bandList.appendChild(el('div', 'lbl', 'none'));
+}
+function buildPanel() {
+  buildList(); editor.innerHTML = ''; K = {}; tcCanvas = grCanvas = null;
+  const b = selBand();
+  if (!b) { editor.appendChild(el('div', 'empty', 'Double-click the display to create a band')); return; }
+  // header / shape section
+  const s1 = el('div', 'sect');
+  const hdr = el('h4', null, `<i style="width:10px;height:10px;border-radius:50%;background:${b.color};display:inline-block"></i> Band ${bands.indexOf(b) + 1}`);
+  const tg = el('span', 'toggle' + (b.on ? ' on' : ''), '<b></b>ON'); tg.onclick = () => { b.on = !b.on; buildPanel(); };
+  const del = el('button', 'btn', '✕'); del.title = 'Delete band';
+  del.onclick = () => { bands = bands.filter(x => x !== b); selId = bands.length ? bands[0].id : null; buildPanel(); };
+  hdr.append(tg, del); s1.appendChild(hdr);
+  s1.appendChild(selectCtl('Shape', SHAPES, b.type, v => { b.type = v; if (v === 'lc' || v === 'hc') b.q = 0.7071; buildPanel(); }));
+  if (b.type === 'lc' || b.type === 'hc') s1.appendChild(selectCtl('Slope', SLOPES.map(s => [s, s + ' dB/oct']), b.slope, v => b.slope = +v));
+  s1.appendChild(selectCtl('Placement', ['Stereo', 'Left', 'Right', 'Mid', 'Side'].map(s => [s, s]), b.stereo, v => { b.stereo = v; }));
+  editor.appendChild(s1); editor.appendChild(el('div', 'vsep'));
+
+  if (b.type === 'pultec') buildPultec(b); else buildStd(b);
+
+  if (CAN_DYN[b.type]) { editor.appendChild(el('div', 'vsep')); buildDyn(b); }
+}
+function buildStd(b) {
+  const s = el('div', 'sect'); s.appendChild(el('h4', null, 'Filter'));
+  const r = el('div', 'row');
+  K.freq = new Knob({ label: 'Freq', min: 10, max: 30000, log: true, value: b.freq, def: 1000, fmt: fmtF, color: b.color, onChange: v => b.freq = v });
+  K.gain = new Knob({ label: 'Gain', min: -30, max: 30, value: b.gain, def: 0, bipolar: true, fmt: fmtDb, color: b.color, onChange: v => b.gain = v });
+  K.q = new Knob({ label: 'Q', min: 0.025, max: 40, log: true, value: b.q, def: 1, fmt: v => v.toFixed(2), color: b.color, onChange: v => b.q = v });
+  if (!HAS_GAIN[b.type]) K.gain.el.classList.add('disabled');
+  r.append(K.freq.el, K.gain.el, K.q.el); s.appendChild(r); editor.appendChild(s);
+}
+function buildPultec(b) {
+  const p = b.p;
+  const plate = el('div', 'vintage-plate');
+  ['left:4px;top:4px', 'right:4px;top:4px', 'left:4px;bottom:4px', 'right:4px;bottom:4px'].forEach(st => { const sc = el('i', 'screw'); sc.style.cssText = st; plate.appendChild(sc); });
+  const grp = (title, knobs) => { const g = el('div', 'vgroup'); g.appendChild(el('h5', null, title)); const r = el('div', 'row'); knobs.forEach(k => r.appendChild(k.el)); g.appendChild(r); plate.appendChild(g); };
+  const vk = o => new Knob(Object.assign({ style: 'vintage', size: 42, fmt: v => v.toFixed(1), min: 0, max: 10, def: 0 }, o));
+  K.lf = vk({ label: 'CPS', steps: P_LF, value: p.lf, fmt: v => v + ' Hz', onChange: v => p.lf = v });
+  K.lb = vk({ label: 'Boost', value: p.lb, onChange: v => p.lb = v });
+  K.la = vk({ label: 'Atten', value: p.la, onChange: v => p.la = v });
+  K.hf = vk({ label: 'KCS', steps: P_HF, value: p.hf, fmt: v => v / 1000 + ' k', onChange: v => p.hf = v });
+  K.hbw = vk({ label: 'Bandwidth', value: p.hbw, def: 5, fmt: v => v < 3 ? 'Sharp ' + v.toFixed(1) : v > 7 ? 'Broad ' + v.toFixed(1) : v.toFixed(1), onChange: v => p.hbw = v });
+  K.hb = vk({ label: 'Boost', value: p.hb, onChange: v => p.hb = v });
+  K.haf = vk({ label: 'Atten Sel', steps: P_HAF, value: p.haf, fmt: v => v / 1000 + ' k', onChange: v => p.haf = v });
+  K.ha = vk({ label: 'Atten', value: p.ha, onChange: v => p.ha = v });
+  grp('LOW FREQUENCY', [K.lf, K.lb, K.la]);
+  grp('HIGH FREQUENCY', [K.hf, K.hbw, K.hb]);
+  grp('HIGH ATTEN', [K.haf, K.ha]);
+  const wrap = el('div', 'sect');
+  const h = el('h4', null, 'Passive Program EQ <span class="badge">EQP-STYLE</span>'); wrap.append(h, plate);
+  editor.appendChild(wrap);
+}
+function buildDyn(b) {
+  const d = b.dyn, s = el('div', 'sect dyn' + (d.on ? '' : ' off'));
+  const h = el('h4');
+  const tg = el('span', 'toggle' + (d.on ? ' on' : ''), '<b></b>DYNAMIC'); tg.onclick = () => { d.on = !d.on; buildPanel(); };
+  h.appendChild(tg);
+  const modeSel = el('select'); [['above', 'Above thresh'], ['below', 'Below thresh']].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; o.selected = d.mode === v; modeSel.appendChild(o); });
+  modeSel.onchange = () => d.mode = modeSel.value; h.appendChild(modeSel);
+  if (b.type === 'pultec') {
+    const t = el('select'); [['low', 'Target: Low Boost'], ['high', 'Target: High Boost']].forEach(([v, x]) => { const o = el('option', null, x); o.value = v; o.selected = d.target === v; t.appendChild(o); });
+    t.onchange = () => d.target = t.value; h.appendChild(t);
+  }
+  s.appendChild(h);
+  const r = el('div', 'row'), c = '#f0b44c';
+  K.thresh = new Knob({ label: 'Thresh', min: -80, max: 0, value: d.thresh, def: -30, fmt: v => v.toFixed(1) + ' dB', color: c, onChange: v => d.thresh = v });
+  K.ratio = new Knob({ label: 'Ratio', min: 1, max: 20, log: true, value: d.ratio, def: 3, fmt: v => v.toFixed(1) + ':1', color: c, onChange: v => d.ratio = v });
+  K.range = new Knob({ label: 'Range', min: -30, max: 30, value: d.range, def: -6, bipolar: true, fmt: fmtDb, color: c, onChange: v => d.range = v });
+  K.attack = new Knob({ label: 'Attack', min: 0.1, max: 200, log: true, value: d.attack, def: 10, fmt: v => v.toFixed(v < 10 ? 1 : 0) + ' ms', color: c, onChange: v => d.attack = v });
+  K.release = new Knob({ label: 'Release', min: 5, max: 2000, log: true, value: d.release, def: 120, fmt: v => v.toFixed(0) + ' ms', color: c, onChange: v => d.release = v });
+  K.knee = new Knob({ label: 'Knee', min: 0, max: 24, value: d.knee, def: 6, fmt: v => v.toFixed(1) + ' dB', color: c, onChange: v => d.knee = v });
+  const grid = el('div', 'dgrid'); grid.append(K.thresh.el, K.ratio.el, K.range.el, K.attack.el, K.release.el, K.knee.el); r.appendChild(grid);
+  // transfer curve + GR meter
+  const tcw = el('div', 'ctl'); tcw.appendChild(el('span', 'lbl', 'Transfer / GR'));
+  const tr = el('div', 'row'); tr.style.gap = '4px';
+  tcCanvas = el('canvas', 'tc'); grCanvas = el('canvas', 'tc');
+  [[tcCanvas, 140, 140], [grCanvas, 22, 140]].forEach(([cn, w, hh]) => { cn.width = w * DPR; cn.height = hh * DPR; cn.style.width = w + 'px'; cn.style.height = hh + 'px'; cn.getContext('2d').setTransform(DPR, 0, 0, DPR, 0, 0); });
+  tr.append(tcCanvas, grCanvas); tcw.appendChild(tr); r.appendChild(tcw);
+  s.appendChild(r); editor.appendChild(s);
+}
+function syncPanel() {
+  const b = selBand(); if (!b) return;
+  const map = { freq: b.freq, gain: b.gain, q: b.q, lf: b.p.lf, lb: b.p.lb, la: b.p.la, hf: b.p.hf, hbw: b.p.hbw, hb: b.p.hb, haf: b.p.haf, ha: b.p.ha, range: b.dyn.range };
+  for (const k in map) if (K[k] && Math.abs(K[k].v - map[k]) > 1e-9) K[k].set(map[k], true);
+}
+function panelTick() {
+  const b = selBand(); if (!b || !tcCanvas) return;
+  const d = b.dyn, c = tcCanvas.getContext('2d'), S = 140;
+  const m = v => (v + 72) / 72 * S; // -72..0 dB axes
+  c.fillStyle = '#0c0f13'; c.fillRect(0, 0, S, S);
+  c.strokeStyle = '#1e252e'; c.lineWidth = 1;
+  for (let v = -60; v < 0; v += 12) { c.beginPath(); c.moveTo(m(v), 0); c.lineTo(m(v), S); c.moveTo(0, S - m(v)); c.lineTo(S, S - m(v)); c.stroke(); }
+  c.strokeStyle = '#3a4450'; c.beginPath(); c.moveTo(0, S); c.lineTo(S, 0); c.stroke();
+  // input → output with this band's dynamic gain applied (as a level-dependent gain)
+  c.strokeStyle = '#f0b44c'; c.lineWidth = 1.8; c.beginPath();
+  for (let x = 0; x <= S; x++) { const lin = x / S * 72 - 72, out = lin + gainComputer(d, lin); x ? c.lineTo(x, S - m(out)) : c.moveTo(x, S - m(out)); }
+  c.stroke();
+  c.strokeStyle = '#f0b44c55'; c.setLineDash([2, 3]); c.beginPath(); c.moveTo(m(d.thresh), 0); c.lineTo(m(d.thresh), S); c.stroke(); c.setLineDash([]);
+  if (d.on) { const lv = clamp(b.level, -72, 0); c.fillStyle = '#fff'; c.beginPath(); c.arc(m(lv), S - m(lv + b.env), 3.5, 0, Math.PI * 2); c.fill(); }
+  // GR / GE meter (centre = 0, down = cut, up = boost)
+  const g = grCanvas.getContext('2d'), gw = 22, mid = S / 2;
+  g.fillStyle = '#0c0f13'; g.fillRect(0, 0, gw, S);
+  g.fillStyle = '#2a313b'; g.fillRect(0, mid, gw, 1);
+  const px = clamp(b.env / 15 * mid, -mid, mid);
+  g.fillStyle = b.env < 0 ? '#ff8a3d' : '#5ad17a'; g.fillRect(5, Math.min(mid, mid - px), gw - 10, Math.abs(px));
+  g.fillStyle = '#8893a0'; g.font = '8px sans-serif'; g.textAlign = 'center'; g.fillText(b.env.toFixed(1), gw / 2, S - 3);
+}
+
+// =====================================================================
+//  Top bar wiring
+// =====================================================================
+function seg(id, cb) { const s = document.getElementById(id); s.querySelectorAll('button').forEach(btn => btn.onclick = () => { s.querySelectorAll('button').forEach(x => x.classList.remove('on')); btn.classList.add('on'); cb(btn.textContent); }); }
+seg('rangeSeg', v => dbRange = +v);
+seg('anSeg', v => analyzer = v === 'Off' ? 'off' : v === 'Pre' ? 'pre' : 'post');
+seg('charSeg', () => {});
+document.getElementById('preset').onchange = e => loadPreset(e.target.value);
+document.getElementById('outVal').addEventListener('wheel', e => { e.preventDefault(); outGain = clamp(outGain + (e.deltaY < 0 ? .5 : -.5), -24, 24); e.target.textContent = fmtDb(outGain); }, { passive: false });
+
+window.addEventListener('resize', resize);
+resize(); loadPreset('default'); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
