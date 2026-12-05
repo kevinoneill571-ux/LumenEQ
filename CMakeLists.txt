@@ -26,7 +26,8 @@ juce_add_plugin(LumenEQ
     PLUGIN_MANUFACTURER_CODE Lmna
     PLUGIN_CODE Lmeq
     BUNDLE_ID com.lumenaudio.lumeneq
-    FORMATS AU VST3 Standalone
+    FORMATS AU VST3 AAX Standalone
+    AAX_CATEGORY AAX_ePlugInCategory_EQ
     PRODUCT_NAME "Lumen EQ"
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
