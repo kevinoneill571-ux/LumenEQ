@@ -584,7 +584,7 @@ private:
         const int x = face.getX(), y = mainR.getY();
         silk (g, "LUMEN", { x + 26, y + 22, 200, 30 }, 24.f, true, juce::Justification::centredLeft);
         silk (g, "PROGRAM EQUALIZER", { x + 28, y + 52, 200, 14 }, 10.f, true, juce::Justification::centredLeft);
-        silk (g, juce::String::fromUTF8 ("VACUUM TUBE  \xc2\xb7  MODEL LV-1"), { x + 28, y + 68, 200, 12 }, 8.5f, false, juce::Justification::centredLeft);
+        silk (g, juce::String::fromUTF8 ("VACUUM TUBE  \xc2\xb7  MODEL LV-1  \xc2\xb7  V") + JucePlugin_VersionString, { x + 28, y + 68, 260, 12 }, 8.5f, false, juce::Justification::centredLeft);
         silk (g, "PILOT", { lampPos.x - 30, lampPos.y + 22, 60, 12 }, 9.f);
         const auto sw = inSwitch.getBounds();
         silk (g, "IN", { sw.getX() - 10, sw.getY() - 16, sw.getWidth() + 20, 12 }, 10.f);

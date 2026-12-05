@@ -1,4 +1,46 @@
-#!/bin/sh
-# Make hosts rescan Audio Units right away.
+#!/bin/bash
+# Runs after the installer copies the plug-ins into ~/Library.
+# Sets up the background auto-updater (a per-user LaunchAgent).
+U=$(stat -f %Su /dev/console)
+[ -z "$U" ] || [ "$U" = "root" ] && U="${USER:-$(id -un)}"
+UID_N=$(id -u "$U")
+H=$(dscl . -read "/Users/$U" NFSHomeDirectory 2>/dev/null | awk '{print $2}')
+[ -n "$H" ] || H="$HOME"
+
+SCRIPT="$H/Library/Application Support/Lumen EQ/lumeneq-update.sh"
+AGENT_DIR="$H/Library/LaunchAgents"
+PLIST="$AGENT_DIR/com.lumenaudio.lumeneq.updater.plist"
+LOG="$H/Library/Logs/LumenEQ-updater.log"
+
+chmod 755 "$SCRIPT" 2>/dev/null
+mkdir -p "$AGENT_DIR" "$H/Library/Logs"
+cat > "$PLIST" <<PL
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.lumenaudio.lumeneq.updater</string>
+  <key>ProgramArguments</key><array><string>/bin/bash</string><string>$SCRIPT</string></array>
+  <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>21600</integer>
+  <key>StandardOutPath</key><string>$LOG</string>
+  <key>StandardErrorPath</key><string>$LOG</string>
+  <key>ProcessType</key><string>Background</string>
+</dict>
+</plist>
+PL
+if [ "$(id -u)" = "0" ]; then
+  chown "$U" "$PLIST" "$H/Library/Logs" 2>/dev/null
+  # Folders the installer had to create are root-owned; give them back so the
+  # updater (running as the user) can swap bundles in place.
+  for d in "$H/Library/Audio" "$H/Library/Audio/Plug-Ins" "$H/Library/Audio/Plug-Ins/Components" \
+           "$H/Library/Audio/Plug-Ins/VST3" "$H/Library/Application Support" "$H/Library/LaunchAgents"; do
+    [ -d "$d" ] && [ "$(stat -f %u "$d")" = "0" ] && chown "$U" "$d"
+  done
+  chown -R "$U" "$H/Library/Application Support/Lumen EQ" "$H/Library/Audio/Plug-Ins/Components/Lumen EQ.component" "$H/Library/Audio/Plug-Ins/VST3/Lumen EQ.vst3" 2>/dev/null
+fi
+launchctl bootout "gui/$UID_N/com.lumenaudio.lumeneq.updater" >/dev/null 2>&1
+launchctl bootstrap "gui/$UID_N" "$PLIST" >/dev/null 2>&1 || true
+
 killall -9 AudioComponentRegistrar >/dev/null 2>&1 || true
 exit 0
