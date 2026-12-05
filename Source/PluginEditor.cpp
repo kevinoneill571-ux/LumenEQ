@@ -41,7 +41,7 @@ int nearestIndex (const float (&arr)[N], double f)
     return best;
 }
 
-bool vintageNonFlat (const BandSettings& s) { return s.pLB > 0.01f || s.pLA > 0.01f || s.pHB > 0.01f || s.pHA > 0.01f; }
+bool vintageNonFlat (const BandSettings& s) { return s.pLB > 0.01f || s.pLA > 0.01f || s.pHB > 0.01f || s.pHA > 0.01f || hiCutActive (s.pHC); }
 
 // Brushed stainless-steel faceplate texture (generated once per size).
 juce::Image makeBrushedSteel (int w, int h, Colour top, Colour bottom, int seed)
@@ -301,8 +301,9 @@ class RackKnob : public juce::Component
 {
 public:
     RackKnob (LumenEQProcessor& p, const juce::String& paramId, const juce::String& title,
-              juce::StringArray scaleLabels, float radius, juce::Component* popupParent)
-        : titleText (title), labels (std::move (scaleLabels)), r (radius)
+              juce::StringArray scaleLabels, float radius, juce::Component* popupParent,
+              std::vector<float> labelPositions = {})
+        : titleText (title), labels (std::move (scaleLabels)), labelPos (std::move (labelPositions)), r (radius)
     {
         slider.setSliderStyle (juce::Slider::RotaryVerticalDrag);
         slider.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
@@ -349,7 +350,8 @@ public:
         g.setFont (silkFont (labels.size() > 2 && labels[0].length() > 3 ? 8.5f : 10.f, false));
         for (int j = 0; j < labels.size(); ++j)
         {
-            const float frac = labels.size() == 1 ? 0.f : (float) j / (float) (labels.size() - 1);
+            const float frac = (size_t) j < labelPos.size() ? labelPos[(size_t) j]
+                             : labels.size() == 1 ? 0.f : (float) j / (float) (labels.size() - 1);
             const float t = a0 + frac * (a1 - a0);
             const auto p = c + Point<float> (std::sin (t), -std::cos (t)) * (labelRadius() + 5.f);
             g.drawText (labels[j], Rectangle<float> (44, 12).withCentre (p), juce::Justification::centred);
@@ -361,6 +363,7 @@ public:
 private:
     juce::String titleText;
     juce::StringArray labels;
+    std::vector<float> labelPos;
     float r;
     int steps = 0;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> att;
@@ -415,10 +418,15 @@ public:
         lowAtten  = mk ("pla", "ATTEN", zeroTen, 34);
         highBoost = mk ("phb", "BOOST", zeroTen, 34);
         highAtten = mk ("pha", "ATTEN", zeroTen, 34);
-        lowFreq   = mk ("plf", "CPS", { "20", "30", "60", "100" }, 28);
+        lowFreq   = mk ("plf", "CPS", { "20", "30", "60", "100", "200", "400", "800" }, 28);
         bandwidth = mk ("phbw", "BANDWIDTH", { "SHARP", "BROAD" }, 28);
         highFreq  = mk ("phf", "KCS", { "3", "4", "5", "8", "10", "12", "16" }, 28);
         attenSel  = mk ("phaf", "ATTEN SEL", { "5", "10", "20" }, 28);
+        hiCut = std::make_unique<RackKnob> (proc, LumenEQProcessor::pid (vintageBand, "phc"), "KCS",
+                                            juce::StringArray { "3", "5", "8", "12", "20", "OFF" }, 34.f, this,
+                                            std::vector<float> { hiCutToPos (3000), hiCutToPos (5000), hiCutToPos (8000),
+                                                                 hiCutToPos (12000), hiCutToPos (20000), 1.f });
+        addAndMakeVisible (*hiCut);
 
         target  = mk ("dyntarget", "TARGET", { "LOW", "HIGH" }, 22);
         thresh  = mk ("thresh", "THRESHOLD", { "-80", "-60", "-40", "-20", "0" }, 22);
@@ -468,7 +476,7 @@ public:
         }
         const auto face = mainR.reduced (ear, 0);
         const int leftW = 210;
-        auto colX = [&] (int i) { return face.getX() + leftW + (int) ((face.getWidth() - leftW) * (i + 0.5f) / 4.f); };
+        auto colX = [&] (int i) { return face.getX() + leftW + (int) ((face.getWidth() - leftW) * (i + 0.5f) / 5.f); };
         lowBoost->placeAt ({ colX (0), mainR.getY() + 120 });
         lowAtten->placeAt ({ colX (1), mainR.getY() + 120 });
         highBoost->placeAt ({ colX (2), mainR.getY() + 120 });
@@ -477,6 +485,7 @@ public:
         bandwidth->placeAt ({ colX (1), mainR.getY() + 262 });
         highFreq->placeAt ({ colX (2), mainR.getY() + 262 });
         attenSel->placeAt ({ colX (3), mainR.getY() + 262 });
+        hiCut->placeAt ({ colX (4), mainR.getY() + 190 });
         lampPos = { face.getX() + 70, mainR.getY() + 236 };
         const int divX = (lowAtten->getBounds().getRight() + highBoost->getBounds().getX()) / 2;
         fortifyButton.setBounds (Rectangle<int> (100, 38).withCentre ({ divX, mainR.getCentreY() }));
@@ -515,7 +524,7 @@ public:
 private:
     static constexpr int ear = 38;
     LumenEQProcessor& proc;
-    std::unique_ptr<RackKnob> lowBoost, lowAtten, highBoost, highAtten, lowFreq, bandwidth, highFreq, attenSel;
+    std::unique_ptr<RackKnob> lowBoost, lowAtten, highBoost, highAtten, lowFreq, bandwidth, highFreq, attenSel, hiCut;
     std::unique_ptr<RackKnob> target, thresh, ratio, range, attack, release;
     BatSwitch inSwitch, dynSwitch;
     FortifyButton fortifyButton;
@@ -607,6 +616,10 @@ private:
         const int c2 = highBoost->getBounds().getX(), c3 = highAtten->getBounds().getRight();
         heading ("LOW FREQUENCY", c0, c1);
         heading ("HIGH FREQUENCY", c2, c3);
+        const int c4 = hiCut->getBounds().getX() - 6, c5 = hiCut->getBounds().getRight() + 6;
+        heading ("HIGH CUT", c4, c5);
+        g.setColour (col::ink.withAlpha (0.3f));
+        g.drawVerticalLine ((c3 + c4) / 2, (float) y + 40, (float) mainR.getBottom() - 24);
         const int div = (c1 + c2) / 2;
         const auto fb = fortifyButton.getBounds();
         g.setColour (col::ink.withAlpha (0.3f));
@@ -1283,7 +1296,8 @@ public:
             plate->addGroup ("LOW FREQUENCY",  { vk ("plf", "CPS"), vk ("plb", "Boost"), vk ("pla", "Atten") });
             plate->addGroup ("HIGH FREQUENCY", { vk ("phf", "KCS"), vk ("phbw", "Bandwidth"), vk ("phb", "Boost") });
             plate->addGroup ("HIGH ATTEN",     { vk ("phaf", "Atten Sel"), vk ("pha", "Atten") });
-            plate->setBounds (x, plateY, 8 * 64 + 2 * 18 + 28, 126);
+            if (vint) plate->addGroup ("HIGH CUT", { vk ("phc", "Freq") });
+            plate->setBounds (x, plateY, (vint ? 9 * 64 + 3 * 18 : 8 * 64 + 2 * 18) + 28, 126);
             addAndMakeVisible (*plate);
             x = plate->getRight() + 20;
             bottom = plate->getBottom() + 12;
@@ -1467,6 +1481,13 @@ LumenEQEditor::LumenEQEditor (LumenEQProcessor& p)
         if (t.contains ("graphic")) setPage (1);
         if (t.contains ("selv"))   ui.selected = vintageBand;
         if (t.contains ("sel1"))   ui.selected = 1;
+        if (t.contains ("vset"))   // low 800 boost 5, bandwidth sharp, high cut 8 kHz
+        {
+            proc.setParam (LumenEQProcessor::pid (vintageBand, "plf"), 6.f);
+            proc.setParam (LumenEQProcessor::pid (vintageBand, "plb"), 5.f);
+            proc.setParam (LumenEQProcessor::pid (vintageBand, "phbw"), 0.f);
+            proc.setParam (LumenEQProcessor::pid (vintageBand, "phc"), 8000.f);
+        }
     }
    #endif
     lastTime = juce::Time::getMillisecondCounterHiRes();

@@ -27,7 +27,7 @@ inline const juce::StringArray& placementNames()
 constexpr int slopes[] = { 6, 12, 18, 24, 36, 48, 72, 96 };
 
 // Pultec-style (EQP-1A) stepped selectors
-constexpr float pultecLF[]  = { 20.f, 30.f, 60.f, 100.f };
+constexpr float pultecLF[]  = { 20.f, 30.f, 60.f, 100.f, 200.f, 400.f, 800.f };
 constexpr float pultecHF[]  = { 3000.f, 4000.f, 5000.f, 8000.f, 10000.f, 12000.f, 16000.f };
 constexpr float pultecHAF[] = { 5000.f, 10000.f, 20000.f };
 
@@ -36,6 +36,14 @@ inline double pultecLowAttDb   (double v) { return v * 1.75; }  // 0..10 -> 0..1
 inline double pultecHiBoostDb  (double v) { return v * 1.8;  }  // 0..10 -> 0..18 dB
 inline double pultecHiAttDb    (double v) { return v * 1.6;  }  // 0..10 -> 0..16 dB
 inline double pultecBwQ        (double bw) { return 2.5 * std::pow (0.35 / 2.5, bw / 10.0); } // sharp -> broad
+// Bandwidth also scales the low shelves' Q (1.0 at the default mid setting, so the default curve is unchanged).
+inline double pultecLowQScale  (double bw) { return std::pow (pultecBwQ (bw) / pultecBwQ (5.0), 0.35); }  // ~1.4x sharp .. 0.7x broad
+
+// Independent high cut (vintage unit): 3 kHz..20 kHz, 24 dB/oct; fully clockwise = off.
+constexpr float hiCutMin = 3000.f, hiCutMax = 20000.f, hiCutOff = 22000.f, hiCutOffPos = 0.9f;
+inline bool hiCutActive (float f) { return f <= hiCutMax; }
+inline float hiCutFromPos (float t) { return t > hiCutOffPos ? hiCutOff : hiCutMin * std::pow (hiCutMax / hiCutMin, t / hiCutOffPos); }
+inline float hiCutToPos (float f)   { return f > hiCutMax ? 1.f : hiCutOffPos * std::log (std::max (f, hiCutMin) / hiCutMin) / std::log (hiCutMax / hiCutMin); }
 
 struct Coeffs { double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0; };
 
@@ -94,6 +102,7 @@ struct BandSettings
     int   pLF = 2; float pLB = 0, pLA = 0;
     int   pHF = 4; float pHBW = 5, pHB = 0;
     int   pHAF = 2; float pHA = 0;
+    float pHC = hiCutOff;   // vintage unit only
 
     bool hasGain() const { return shape == Shape::Bell || shape == Shape::LowShelf || shape == Shape::HighShelf || shape == Shape::Tilt; }
     bool canDyn()  const { return hasGain() || shape == Shape::Pultec; }
@@ -103,7 +112,7 @@ struct BandSettings
     {
         return shape == o.shape && freq == o.freq && gain == o.gain && q == o.q && slope == o.slope
             && pLF == o.pLF && pLB == o.pLB && pLA == o.pLA && pHF == o.pHF && pHBW == o.pHBW
-            && pHB == o.pHB && pHAF == o.pHAF && pHA == o.pHA;
+            && pHB == o.pHB && pHAF == o.pHAF && pHA == o.pHA && pHC == o.pHC;
     }
 };
 
@@ -129,15 +138,23 @@ inline int cutStages (Kind kind, double f, double q, int slope, double fs, Coeff
 // broader than the boost, so boost + atten together gives the classic low bump followed by a dip.
 inline int pultecStages (const BandSettings& s, double dynLow, double dynHigh, double fs, Coeffs* out)
 {
-    // Always four stages (0 dB stages are identity) so filter state stays aligned while modulating.
+    // Always six stages (0 dB / bypassed stages are identity) so filter state stays aligned while modulating.
     const double lf = pultecLF[s.pLF];
     const double lb = std::max (0.0, pultecLowBoostDb (s.pLB) + dynLow), la = pultecLowAttDb (s.pLA);
-    out[0] = design (Kind::LS, lf * 1.6, lb, 0.75, fs);
-    out[1] = design (Kind::LS, lf * 2.8, -la, 0.42, fs);
+    const double lq = pultecLowQScale (s.pHBW);
+    out[0] = design (Kind::LS, lf * 1.6, lb, 0.75 * lq, fs);
+    out[1] = design (Kind::LS, lf * 2.8, -la, 0.42 * lq, fs);
     const double hb = std::max (0.0, pultecHiBoostDb (s.pHB) + dynHigh);
     out[2] = design (Kind::Peak, pultecHF[s.pHF], hb, pultecBwQ (s.pHBW), fs);
     out[3] = design (Kind::HS, pultecHAF[s.pHAF] * 0.75, -pultecHiAttDb (s.pHA), 0.6, fs);
-    return 4;
+    // High cut: fixed 24 dB/oct Butterworth, set only by its own frequency knob.
+    out[4] = out[5] = Coeffs{};
+    if (hiCutActive (s.pHC) && s.pHC < fs * 0.49)
+    {
+        out[4] = design (Kind::LP, s.pHC, 0, 0.5412, fs);
+        out[5] = design (Kind::LP, s.pHC, 0, 1.3066, fs);
+    }
+    return 6;
 }
 
 // Builds the cascade for a band; dynDb is the current dynamic gain offset.

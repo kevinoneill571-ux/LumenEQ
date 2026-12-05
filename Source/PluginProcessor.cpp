@@ -21,7 +21,7 @@ juce::String fmtDb (float v) { return (v > 0 ? "+" : "") + juce::String (v, 1) +
 
 const char* bandParamNames[] = { "used", "on", "type", "freq", "gain", "q", "slope", "place",
                                  "dyn", "thresh", "ratio", "range", "attack", "release", "knee", "dynmode", "dyntarget",
-                                 "plf", "plb", "pla", "phf", "phbw", "phb", "phaf", "pha" };
+                                 "plf", "plb", "pla", "phf", "phbw", "phb", "phaf", "pha" };   // phc (high cut) exists on the vintage unit only
 
 inline float runCascade (const Coeffs* c, int n, double (&z)[maxStages][2], float in) noexcept
 {
@@ -85,6 +85,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout LumenEQProcessor::createLayo
         auto V = [] (const char* s) { return pid (vintageBand, s); };
         layout.add (std::make_unique<B> (id (V ("on")), "EQP In", true));
         addPultec (V, "EQP ");
+        layout.add (std::make_unique<F> (id (V ("phc")), "EQP High Cut",
+            juce::NormalisableRange<float> (hiCutMin, hiCutOff,
+                [] (float, float, float t) { return hiCutFromPos (t); },
+                [] (float, float, float f) { return hiCutToPos (f); },
+                [] (float, float, float f) { return hiCutActive (f) ? juce::jlimit (hiCutMin, hiCutMax, f) : hiCutOff; }),
+            hiCutOff,
+            withText ([] (float v) { return hiCutActive (v) ? juce::String (v / 1000.f, v < 10000.f ? 2 : 1) + " kHz" : juce::String ("Off"); })));
         addDyn (V, "EQP ");
     }
 
@@ -122,7 +129,7 @@ LumenEQProcessor::LumenEQProcessor()
         bp[(size_t) b] = { g ("used"), g ("on"), g ("type"), g ("freq"), g ("gain"), g ("q"), g ("slope"), g ("place"),
                            g ("dyn"), g ("thresh"), g ("ratio"), g ("range"), g ("attack"), g ("release"), g ("knee"),
                            g ("dynmode"), g ("dyntarget"), g ("plf"), g ("plb"), g ("pla"), g ("phf"), g ("phbw"),
-                           g ("phb"), g ("phaf"), g ("pha") };
+                           g ("phb"), g ("phaf"), g ("pha"), g ("phc") };
     }
     outGain   = apvts.getRawParameterValue ("out");
     character = apvts.getRawParameterValue ("character");
@@ -175,9 +182,10 @@ BandSettings LumenEQProcessor::readBand (int b) const
     s.thresh = ld (p.thresh, -30.f); s.ratio = ld (p.ratio, 3.f); s.range = ld (p.range, -6.f);
     s.attack = ld (p.attack, 10.f); s.release = ld (p.release, 120.f); s.knee = ld (p.knee, 6.f);
     s.dynMode = (int) ld (p.dynMode, 0.f); s.dynTarget = (int) ld (p.dynTarget, 0.f);
-    s.pLF = juce::jlimit (0, 3, (int) ld (p.pLF, 2.f)); s.pLB = ld (p.pLB, 0.f); s.pLA = ld (p.pLA, 0.f);
+    s.pLF = juce::jlimit (0, (int) std::size (pultecLF) - 1, (int) ld (p.pLF, 2.f)); s.pLB = ld (p.pLB, 0.f); s.pLA = ld (p.pLA, 0.f);
     s.pHF = juce::jlimit (0, 6, (int) ld (p.pHF, 4.f)); s.pHBW = ld (p.pHBW, 5.f); s.pHB = ld (p.pHB, 0.f);
     s.pHAF = juce::jlimit (0, 2, (int) ld (p.pHAF, 2.f)); s.pHA = ld (p.pHA, 0.f);
+    s.pHC = ld (p.pHC, hiCutOff);
     return s;
 }
 
@@ -402,7 +410,7 @@ void LumenEQProcessor::clearBands() { for (int b = 0; b < maxBands; ++b) removeB
 
 void LumenEQProcessor::resetVintage()
 {
-    for (auto* name : { "on", "plf", "plb", "pla", "phf", "phbw", "phb", "phaf", "pha", "dyn", "thresh",
+    for (auto* name : { "on", "plf", "plb", "pla", "phf", "phbw", "phb", "phaf", "pha", "phc", "dyn", "thresh",
                         "ratio", "range", "attack", "release", "knee", "dynmode", "dyntarget" })
         if (auto* p = apvts.getParameter (pid (vintageBand, name))) p->setValueNotifyingHost (p->getDefaultValue());
 }
