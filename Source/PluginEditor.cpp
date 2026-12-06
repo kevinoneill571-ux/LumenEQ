@@ -484,8 +484,8 @@ public:
         lowFreq->placeAt ({ colX (0), mainR.getY() + 262 });
         bandwidth->placeAt ({ colX (1), mainR.getY() + 262 });
         highFreq->placeAt ({ colX (2), mainR.getY() + 262 });
-        attenSel->placeAt ({ colX (3), mainR.getY() + 262 });
-        hiCut->placeAt ({ colX (4), mainR.getY() + 190 });
+        hiCut->placeAt ({ colX (4), mainR.getY() + 120 });
+        attenSel->placeAt ({ colX (4), mainR.getY() + 262 });
         lampPos = { face.getX() + 70, mainR.getY() + 236 };
         const int divX = (lowAtten->getBounds().getRight() + highBoost->getBounds().getX()) / 2;
         fortifyButton.setBounds (Rectangle<int> (100, 38).withCentre ({ divX, mainR.getCentreY() }));
