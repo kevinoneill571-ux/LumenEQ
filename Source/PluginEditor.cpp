@@ -118,7 +118,7 @@ public:
             g.setColour (Colour (over ? 0xffc0c8d2 : 0xff8893a0));
         }
         if (down) g.setOpacity (0.8f);
-        g.setFont (font (11.f, true));
+        g.setFont (font (juce::jmin (11.f, r.getHeight() * 0.48f), true));
         g.drawText ("FORTIFY", r, juce::Justification::centred);
     }
 };
@@ -418,11 +418,11 @@ public:
         lowAtten  = mk ("pla", "ATTEN", zeroTen, 34);
         highBoost = mk ("phb", "BOOST", zeroTen, 34);
         highAtten = mk ("pha", "ATTEN", zeroTen, 34);
-        lowFreq   = mk ("plf", "CPS", { "20", "30", "60", "100", "200", "400", "800" }, 28);
+        lowFreq   = mk ("plf", "Hz", { "20", "30", "60", "100", "200", "400", "800" }, 28);
         bandwidth = mk ("phbw", "BANDWIDTH", { "SHARP", "BROAD" }, 28);
-        highFreq  = mk ("phf", "KCS", { "3", "4", "5", "8", "10", "12", "16" }, 28);
+        highFreq  = mk ("phf", "kHz", { "3", "4", "5", "8", "10", "12", "16" }, 28);
         attenSel  = mk ("phaf", "ATTEN SEL", { "5", "10", "20" }, 28);
-        hiCut = std::make_unique<RackKnob> (proc, LumenEQProcessor::pid (vintageBand, "phc"), "KCS",
+        hiCut = std::make_unique<RackKnob> (proc, LumenEQProcessor::pid (vintageBand, "phc"), "kHz",
                                             juce::StringArray { "3", "5", "8", "12", "20", "OFF" }, 34.f, this,
                                             std::vector<float> { hiCutToPos (3000), hiCutToPos (5000), hiCutToPos (8000),
                                                                  hiCutToPos (12000), hiCutToPos (20000), 1.f });
@@ -481,14 +481,15 @@ public:
         lowAtten->placeAt ({ colX (1), mainR.getY() + 120 });
         highBoost->placeAt ({ colX (2), mainR.getY() + 120 });
         highAtten->placeAt ({ colX (3), mainR.getY() + 120 });
-        lowFreq->placeAt ({ colX (0), mainR.getY() + 262 });
-        bandwidth->placeAt ({ colX (1), mainR.getY() + 262 });
-        highFreq->placeAt ({ colX (2), mainR.getY() + 262 });
+        const int divX = (colX (1) + colX (2)) / 2;
+        // frequency selectors centred under their sections; bandwidth in the middle below Fortify
+        lowFreq->placeAt ({ (colX (0) + colX (1)) / 2, mainR.getY() + 262 });
+        bandwidth->placeAt ({ divX, mainR.getY() + 262 });
+        highFreq->placeAt ({ (colX (2) + colX (3)) / 2, mainR.getY() + 262 });
         hiCut->placeAt ({ colX (4), mainR.getY() + 120 });
         attenSel->placeAt ({ colX (4), mainR.getY() + 262 });
         lampPos = { face.getX() + 70, mainR.getY() + 236 };
-        const int divX = (lowAtten->getBounds().getRight() + highBoost->getBounds().getX()) / 2;
-        fortifyButton.setBounds (Rectangle<int> (100, 38).withCentre ({ divX, mainR.getCentreY() }));
+        fortifyButton.setBounds (Rectangle<int> (76, 28).withCentre ({ divX, mainR.getY() + 174 }));
         inSwitch.setBounds (face.getX() + 140 - 18, mainR.getY() + 236 - 30, 36, 60);
 
         const auto face2 = dynR.reduced (ear, 0);
@@ -624,7 +625,7 @@ private:
         const auto fb = fortifyButton.getBounds();
         g.setColour (col::ink.withAlpha (0.3f));
         g.drawVerticalLine (div, (float) y + 40, (float) fb.getY() - 10);
-        g.drawVerticalLine (div, (float) fb.getBottom() + 10, (float) mainR.getBottom() - 24);
+        g.drawVerticalLine (div, (float) fb.getBottom() + 10, (float) bandwidth->getY() + 2);
         // recessed bezel around the illuminated button
         g.setColour (Colour (0x33000000)); g.fillRoundedRectangle (fb.toFloat().expanded (4), 7);
         g.setColour (Colour (0x88ffffff)); g.drawRoundedRectangle (fb.toFloat().expanded (4).translated (0, 1), 7, 1);
@@ -1125,8 +1126,8 @@ private:
         const juce::String prefix = hover.band == vintageBand ? "EQP UNIT  " : "";
         juce::StringArray lines;
         if (hover.k == 'R')      lines = { "Dyn range " + fmtDb (s.range), "Thresh " + juce::String (s.thresh, 1) + " dB" };
-        else if (hover.k == 'L') lines = { prefix + "LOW " + juce::String ((int) pultecLF[s.pLF]) + " CPS", "Boost " + juce::String (s.pLB, 1) + "  Atten " + juce::String (s.pLA, 1) };
-        else if (hover.k == 'H') lines = { prefix + "HIGH " + juce::String ((int) (pultecHF[s.pHF] / 1000)) + " KCS", "Boost " + juce::String (s.pHB, 1) + "  BW " + juce::String (s.pHBW, 1) };
+        else if (hover.k == 'L') lines = { prefix + "LOW " + juce::String ((int) pultecLF[s.pLF]) + " Hz", "Boost " + juce::String (s.pLB, 1) + "  Atten " + juce::String (s.pLA, 1) };
+        else if (hover.k == 'H') lines = { prefix + "HIGH " + juce::String ((int) (pultecHF[s.pHF] / 1000)) + " kHz", "Boost " + juce::String (s.pHB, 1) + "  BW " + juce::String (s.pHBW, 1) };
         else lines = { shapeNames()[(int) s.shape] + "  " + fmtHz (s.freq),
                        s.hasGain() ? fmtDb (s.gain) + "  Q " + juce::String (s.q, 2)
                                    : "Q " + juce::String (s.q, 2) + (s.isCut() ? "  " + juce::String (s.slope) + " dB/oct" : juce::String()) };
@@ -1293,8 +1294,8 @@ public:
             if (! vint) caption ("PASSIVE PROGRAM EQ  \xc2\xb7  EQP-STYLE", x, 8);
             plate = std::make_unique<PultecPlate>();
             auto vk = [&] (const char* n, const char* label) { return addKnob (id (n), label, c, true); };
-            plate->addGroup ("LOW FREQUENCY",  { vk ("plf", "CPS"), vk ("plb", "Boost"), vk ("pla", "Atten") });
-            plate->addGroup ("HIGH FREQUENCY", { vk ("phf", "KCS"), vk ("phbw", "Bandwidth"), vk ("phb", "Boost") });
+            plate->addGroup ("LOW FREQUENCY",  { vk ("plf", "Hz"), vk ("plb", "Boost"), vk ("pla", "Atten") });
+            plate->addGroup ("HIGH FREQUENCY", { vk ("phf", "kHz"), vk ("phbw", "Bandwidth"), vk ("phb", "Boost") });
             plate->addGroup ("HIGH ATTEN",     { vk ("phaf", "Atten Sel"), vk ("pha", "Atten") });
             if (vint) plate->addGroup ("HIGH CUT", { vk ("phc", "Freq") });
             plate->setBounds (x, plateY, (vint ? 9 * 64 + 3 * 18 : 8 * 64 + 2 * 18) + 28, 126);
