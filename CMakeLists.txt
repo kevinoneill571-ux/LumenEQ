@@ -56,3 +56,13 @@ target_link_libraries(LumenEQ
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# Offline DSP tests (not part of the plug-in): cmake -DLUMEN_BUILD_TESTS=ON
+option(LUMEN_BUILD_TESTS "Build the offline DSP tests" OFF)
+if(LUMEN_BUILD_TESTS)
+    juce_add_console_app(LumenEQRenderTest PRODUCT_NAME "LumenEQRenderTest")
+    target_sources(LumenEQRenderTest PRIVATE tests/EQPRenderTest.cpp)
+    target_include_directories(LumenEQRenderTest PRIVATE Source)
+    target_link_libraries(LumenEQRenderTest PRIVATE LumenEQ juce::juce_audio_utils juce::juce_dsp
+                          juce::juce_recommended_config_flags)
+endif()
