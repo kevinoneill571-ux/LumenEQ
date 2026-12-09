@@ -15,10 +15,17 @@ the unit is bit-transparent (the IN/OUT key). Lumen extras on top of the origina
 200/400/800 Hz, the bandwidth knob also shaping the low band (no effect at its centre setting) and
 the high cut; at their defaults the unit behaves exactly like the original.
 
+The **AMP** switch (on by default, as the hardware's amplifier is always in circuit) adds the EQP-1A's
+make-up amplifier after the network: push-pull 12AX7 / 12AU7 stages with input, interstage and output
+transformers. Calibrated to the published figures with +4 dBu = -18 dBFS: 0.15% THD at +10 dBm
+(mostly 3rd harmonic, rising below 30 Hz from output-transformer saturation), response 20 Hz-20 kHz
+within +0/-1 dB, hiss 92 dB below +10 dBm. Switch AMP and EQ out for a bit-transparent unit.
+
 - `Source/EQPCircuit.h`: the network (exact transfer function for the display, and the simulation)
 - `tools/eqp_circuit.py`: independent reference model used to check both
 - `tests/EQPRenderTest.cpp`: renders through the real plug-in and checks response vs the circuit
-  (44.1/48/96 kHz), click-free knob sweeps, transparency at zero and CPU:
+  (44.1/48/96 kHz), click-free knob sweeps, transparency at zero, the amp's response / THD / noise
+  against the spec sheet, and CPU:
   `cmake -S . -B build-test -DLUMEN_BUILD_TESTS=ON && cmake --build build-test --target LumenEQRenderTest`
 - `docs/eqp-curves.png`: the factory-sheet curve families measured through the plug-in
 

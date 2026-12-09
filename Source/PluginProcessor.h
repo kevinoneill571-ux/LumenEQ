@@ -82,7 +82,7 @@ private:
     {
         std::atomic<float> *used, *on, *type, *freq, *gain, *q, *slope, *placement,
                            *dynOn, *thresh, *ratio, *range, *attack, *release, *knee, *dynMode, *dynTarget,
-                           *pLF, *pLB, *pLA, *pHF, *pHBW, *pHB, *pHAF, *pHA, *pHC;
+                           *pLF, *pLB, *pLA, *pHF, *pHBW, *pHB, *pHAF, *pHA, *pHC, *amp;
     };
     std::array<BandParams, lumen::numSlots> bp {};
     std::atomic<float> *outGain = nullptr, *character = nullptr, *dynEnable = nullptr;
@@ -111,6 +111,8 @@ private:
 
         // EQP-1A shape: circuit simulation per channel, oversampled, plus IN/OUT crossfade
         eqp::CircuitSim sim[2];
+        eqp::AmpModel amp[2];
+        double ampMix = 0, engaged = 0;
         std::unique_ptr<juce::dsp::Oversampling<float>> os[2];
         double pultecDyn = 0, knobs[5] {}, mix = 0;
         bool knobsValid = false;
@@ -118,8 +120,8 @@ private:
         void reset()
         {
             std::memset (z, 0, sizeof (z)); detZ[0] = detZ[1] = 0; detPow = 0; env = 0; valid = false;
-            for (int c = 0; c < 2; ++c) { sim[c].reset(); if (os[c] != nullptr) os[c]->reset(); }
-            pultecDyn = 0; knobsValid = false; mix = 0;
+            for (int c = 0; c < 2; ++c) { sim[c].reset(); amp[c].reset(); if (os[c] != nullptr) os[c]->reset(); }
+            pultecDyn = 0; knobsValid = false; mix = 0; ampMix = 0; engaged = 0;
         }
     };
     std::array<BandState, lumen::numSlots> state;

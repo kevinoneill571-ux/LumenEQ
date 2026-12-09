@@ -436,10 +436,14 @@ public:
         release = mk ("release", "RELEASE", { "5", "2k" }, 22);
 
         addAndMakeVisible (inSwitch);
+        addAndMakeVisible (ampSwitch);
         addAndMakeVisible (dynSwitch);
+        inSwitch.setTooltip ("EQ in/out");
+        ampSwitch.setTooltip ("Tube make-up amplifier in/out (12AX7 / 12AU7 push-pull, transformers)");
         addAndMakeVisible (fortifyButton);
         fortifyAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, "fortify", fortifyButton);
         inAtt  = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, LumenEQProcessor::pid (vintageBand, "on"), inSwitch);
+        ampAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, LumenEQProcessor::pid (vintageBand, "amp"), ampSwitch);
         dynAtt = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, LumenEQProcessor::pid (vintageBand, "dyn"), dynSwitch);
         setDynamicsVisible (false);
     }
@@ -488,9 +492,10 @@ public:
         highFreq->placeAt ({ (colX (2) + colX (3)) / 2, mainR.getY() + 262 });
         hiCut->placeAt ({ colX (4), mainR.getY() + 120 });
         attenSel->placeAt ({ colX (4), mainR.getY() + 262 });
-        lampPos = { face.getX() + 70, mainR.getY() + 236 };
+        lampPos = { face.getX() + 52, mainR.getY() + 236 };
         fortifyButton.setBounds (Rectangle<int> (76, 28).withCentre ({ divX, mainR.getY() + 174 }));
-        inSwitch.setBounds (face.getX() + 140 - 18, mainR.getY() + 236 - 30, 36, 60);
+        inSwitch.setBounds (face.getX() + 116 - 18, mainR.getY() + 236 - 30, 36, 60);
+        ampSwitch.setBounds (face.getX() + 172 - 18, mainR.getY() + 236 - 30, 36, 60);
 
         const auto face2 = dynR.reduced (ear, 0);
         vuRect = { face2.getRight() - 210, dynR.getY() + 38, 180, 124 };
@@ -527,9 +532,9 @@ private:
     LumenEQProcessor& proc;
     std::unique_ptr<RackKnob> lowBoost, lowAtten, highBoost, highAtten, lowFreq, bandwidth, highFreq, attenSel, hiCut;
     std::unique_ptr<RackKnob> target, thresh, ratio, range, attack, release;
-    BatSwitch inSwitch, dynSwitch;
+    BatSwitch inSwitch, ampSwitch, dynSwitch;
     FortifyButton fortifyButton;
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> inAtt, dynAtt, fortifyAtt;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> inAtt, ampAtt, dynAtt, fortifyAtt;
     Rectangle<int> mainR, dynR, vuRect;
     Point<int> lampPos, dynLampPos;
     juce::Image mainImg, dynImg;
@@ -596,9 +601,13 @@ private:
         silk (g, "PROGRAM EQUALIZER", { x + 28, y + 52, 200, 14 }, 10.f, true, juce::Justification::centredLeft);
         silk (g, juce::String::fromUTF8 ("VACUUM TUBE  \xc2\xb7  MODEL LV-1  \xc2\xb7  V") + JucePlugin_VersionString, { x + 28, y + 68, 260, 12 }, 8.5f, false, juce::Justification::centredLeft);
         silk (g, "PILOT", { lampPos.x - 30, lampPos.y + 22, 60, 12 }, 9.f);
-        const auto sw = inSwitch.getBounds();
-        silk (g, "IN", { sw.getX() - 10, sw.getY() - 16, sw.getWidth() + 20, 12 }, 10.f);
-        silk (g, "OUT", { sw.getX() - 10, sw.getBottom() + 4, sw.getWidth() + 20, 12 }, 10.f);
+        for (auto* b : { (juce::Component*) &inSwitch, (juce::Component*) &ampSwitch })
+        {
+            const auto sw = b->getBounds();
+            silk (g, "IN", { sw.getX() - 10, sw.getY() - 16, sw.getWidth() + 20, 12 }, 10.f);
+            silk (g, "OUT", { sw.getX() - 10, sw.getBottom() + 4, sw.getWidth() + 20, 12 }, 10.f);
+            silk (g, b == &inSwitch ? "EQ" : "AMP", { sw.getX() - 14, sw.getBottom() + 20, sw.getWidth() + 28, 12 }, 9.f);
+        }
         drawLamp (g, lampPos, Colour (0xffff3b2f), inSwitch.getToggleState());
 
         // section headings with silkscreened rules
