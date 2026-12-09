@@ -104,6 +104,7 @@ struct BandSettings
     int   pHF = 4; float pHBW = 5, pHB = 0;
     int   pHAF = 2; float pHA = 0;
     float pHC = hiCutOff;   // vintage unit only
+    bool  amp = false;      // vintage unit only: EQP-1A tube make-up amplifier
 
     bool hasGain() const { return shape == Shape::Bell || shape == Shape::LowShelf || shape == Shape::HighShelf || shape == Shape::Tilt; }
     bool canDyn()  const { return hasGain() || shape == Shape::Pultec; }

@@ -92,6 +92,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout LumenEQProcessor::createLayo
                 [] (float, float, float f) { return hiCutActive (f) ? juce::jlimit (hiCutMin, hiCutMax, f) : hiCutOff; }),
             hiCutOff,
             withText ([] (float v) { return hiCutActive (v) ? juce::String (v / 1000.f, v < 10000.f ? 2 : 1) + " kHz" : juce::String ("Off"); })));
+        layout.add (std::make_unique<B> (id (V ("amp")), "EQP Tube Amp", true));
         addDyn (V, "EQP ");
     }
 
@@ -129,7 +130,7 @@ LumenEQProcessor::LumenEQProcessor()
         bp[(size_t) b] = { g ("used"), g ("on"), g ("type"), g ("freq"), g ("gain"), g ("q"), g ("slope"), g ("place"),
                            g ("dyn"), g ("thresh"), g ("ratio"), g ("range"), g ("attack"), g ("release"), g ("knee"),
                            g ("dynmode"), g ("dyntarget"), g ("plf"), g ("plb"), g ("pla"), g ("phf"), g ("phbw"),
-                           g ("phb"), g ("phaf"), g ("pha"), g ("phc") };
+                           g ("phb"), g ("phaf"), g ("pha"), g ("phc"), g ("amp") };
     }
     outGain   = apvts.getRawParameterValue ("out");
     character = apvts.getRawParameterValue ("character");
@@ -161,6 +162,8 @@ void LumenEQProcessor::prepareToPlay (double sr, int maxBlock)
                           juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true);
             s.os[c]->initProcessing (8);   // processPultec works in 8-sample slices
             s.sim[c].prepare (sr * (1 << pultecOSFactor));
+            s.amp[c].prepare (sr * (1 << pultecOSFactor), 1 << pultecOSFactor);
+            s.amp[c].seed ((uint32_t) (&s - state.data()) * 2u + (uint32_t) c + 1u);
         }
     for (auto& s : state) s.reset();
     outSmooth.reset (sr, 0.03);
@@ -196,6 +199,7 @@ BandSettings LumenEQProcessor::readBand (int b) const
     s.pHF = juce::jlimit (0, 6, (int) ld (p.pHF, 4.f)); s.pHBW = ld (p.pHBW, 5.f); s.pHB = ld (p.pHB, 0.f);
     s.pHAF = juce::jlimit (0, 2, (int) ld (p.pHAF, 2.f)); s.pHA = ld (p.pHA, 0.f);
     s.pHC = ld (p.pHC, hiCutOff);
+    s.amp = ld (p.amp, 0.f) > 0.5f;
     return s;
 }
 
@@ -350,7 +354,9 @@ void LumenEQProcessor::processBand (int b, const BandSettings& s, juce::AudioBuf
 
 // EQP-1A: the passive network simulated in the time domain (eqp::CircuitSim), oversampled so the
 // top octave lands where the circuit puts it. Pots are smoothed over ~15 ms and applied every 8
-// samples; with every boost/atten at zero the unit crossfades to the dry signal (the IN/OUT key).
+// samples; with every boost/atten at zero the network crossfades out (the IN/OUT key). The tube
+// make-up amplifier (eqp::AmpModel) follows the network inside the oversampled loop; with the amp
+// switched off and the controls at zero the unit is bit-transparent.
 void LumenEQProcessor::processPultec (BandState& st, const BandSettings& s, float* const* chans, const int* chIdx, int nc, int start, int len)
 {
     const double dynLow = s.dynTarget == 0 ? st.pultecDyn : 0.0, dynHigh = s.dynTarget == 1 ? st.pultecDyn : 0.0;
@@ -374,8 +380,16 @@ void LumenEQProcessor::processPultec (BandState& st, const BandSettings& s, floa
         auto cur = target;
         cur.lowBoost = st.knobs[0]; cur.lowAtten = st.knobs[1]; cur.highBoost = st.knobs[2]; cur.highAtten = st.knobs[3]; cur.bandwidth = st.knobs[4];
 
-        const double mix0 = st.mix;
-        double mix1 = mix0;
+        // per-sample ramps (20 ms): network in/out, amp in/out, and the unit engaged at all
+        double rm[sub], ra[sub], re[sub];
+        auto ramp = [&] (double& v, bool on) { v = on ? std::min (1.0, v + mixStep) : std::max (0.0, v - mixStep); return v; };
+        for (int i = 0; i < m; ++i)
+        {
+            rm[i] = ramp (st.mix, active);
+            ra[i] = ramp (st.ampMix, s.amp);
+            re[i] = ramp (st.engaged, active || s.amp);
+        }
+        const int osf = 1 << pultecOSFactor;
         for (int c = 0; c < nc; ++c)
         {
             const int ch = chIdx[c];
@@ -385,21 +399,23 @@ void LumenEQProcessor::processPultec (BandState& st, const BandSettings& s, floa
             juce::dsp::AudioBlock<float> blk (&d, 1, (size_t) m);
             auto up = st.os[ch]->processSamplesUp (blk);
             float* u = up.getChannelPointer (0);
-            for (size_t i = 0; i < up.getNumSamples(); ++i) u[i] = (float) st.sim[ch].process (u[i]);
+            for (size_t i = 0; i < up.getNumSamples(); ++i)
+            {
+                const int bi = std::min (m - 1, (int) i / osf);
+                const double x = u[i], net = st.sim[ch].process (x);
+                const double v = x + rm[bi] * (net - x);
+                const double w = ra[bi] > 0 ? v + ra[bi] * (st.amp[ch].process (v) - v) : v;
+                u[i] = (float) w;
+            }
             st.os[ch]->processSamplesDown (blk);
 
-            double mx = mix0;
             for (int i = 0; i < m; ++i)
             {
-                mx = active ? std::min (1.0, mx + mixStep) : std::max (0.0, mx - mixStep);
-                const float w = (float) mx;
-                float y = dryTmp[i] + w * (d[i] - dryTmp[i]);
+                float y = dryTmp[i] + (float) re[i] * (d[i] - dryTmp[i]);
                 if (st.nStages > 0) y = runCascade (st.c, st.nStages, st.z[ch], y);
                 d[i] = y;
             }
-            mix1 = mx;
         }
-        st.mix = mix1;
     }
 }
 

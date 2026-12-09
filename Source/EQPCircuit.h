@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cstring>
 #include <iterator>
+#include <cstdint>
 
 namespace eqp
 {
@@ -709,6 +710,75 @@ private:
         makeup = 1.0;
         const double m = std::abs (response (Az, Bz, Cz, Dz, 1000.0) * compResponse (1000.0));
         makeup = m > 1e-12 ? 1.0 / m : 1.0;
+    }
+};
+
+// ---- the make-up amplifier ------------------------------------------------------------------------
+// EQP-1A amplifier (drawing E-72,658-2): Triad HS-29 interstage (damped by 270 pF + 43k) into a
+// push-pull 12AX7, RC-coupled (0.25 uF into 200k/1M) to a push-pull 12AU7, Peerless S-217-D output
+// transformer with a feedback winding back to the 12AX7 cathodes. Gain makes up the network's
+// insertion loss (0 dB overall). Published: 20 Hz-20 kHz +0/-1 dB, 0.15% THD at +10 dBm, noise
+// 92 dB below +10 dBm.
+//
+// Model: the balanced stages cancel most even harmonics, so a symmetric soft saturation (3rd
+// harmonic) with a small imbalance term (2nd); output-transformer core saturation from the integrated
+// signal (flux), which adds 3rd harmonic that rises towards low frequencies; band limits of the
+// transformers / coupling; hiss. Levels: +4 dBu = -18 dBFS, so +10 dBm is a -12 dBFS sine.
+class AmpModel
+{
+public:
+    static constexpr double refPeak = 0.2512;   // +10 dBm sine peak in full-scale units (-12 dBFS)
+
+    void prepare (double sampleRate, int oversampling)
+    {
+        fs = sampleRate;
+        noiseGain = noiseRms * std::sqrt ((double) std::max (1, oversampling)) * std::sqrt (12.0);   // uniform [-0.5, 0.5]: rms 1/sqrt(12)
+        // interstage + output transformer HF limit (damped), coupling/transformer LF limit
+        lp = rbj (false, std::min (48000.0, 0.45 * fs), 0.6);
+        hp = rbj (true, 5.0, 0.6);
+        fluxGain = 2 * kPi * fluxRef / fs;
+        fluxLeak = 1.0 - 2 * kPi * 2.0 / fs;    // the core "forgets" below ~2 Hz
+        reset();
+    }
+    void reset() { std::memset (zl, 0, sizeof (zl)); std::memset (zh, 0, sizeof (zh)); flux = 0; }
+    void seed (uint32_t s) { rng = s * 2654435761u + 1u; }
+
+    inline double process (double x) noexcept
+    {
+        x = run (lp, zl, x);
+        // push-pull stages: symmetric saturation (3rd harmonic) + slight imbalance (2nd)
+        double y = std::tanh (k3 * x) / k3 + a2 * x * x;
+        // output transformer: magnetising non-linearity driven by flux (integral of the voltage)
+        flux = flux * fluxLeak + y * fluxGain;
+        y += kt * flux * flux * flux;
+        y = run (hp, zh, y);   // also removes the 2nd-harmonic term's DC
+        rng = rng * 1664525u + 1013904223u;
+        y += noiseGain * ((double) (rng >> 8) / 16777216.0 - 0.5);
+        return y;
+    }
+
+private:
+    // 3rd harmonic 0.145% and 2nd 0.03% at +10 dBm (-12 dBFS): H3 = k3^2 A^2 / 12, H2 = a2 A / 2
+    static constexpr double k3 = 0.5248, a2 = 0.0024;
+    // core: at 20 Hz, +10 dBm the transformer adds ~0.3% 3rd; falls ~ (20 Hz / f)^3 above that
+    static constexpr double fluxRef = 20.0, kt = 0.19;
+    static constexpr double noiseRms = 0.1776 * 2.512e-5;   // 92 dB below a +10 dBm sine's rms
+    double fs = 192000, noiseGain = 0, fluxGain = 0, fluxLeak = 1, flux = 0;
+    uint32_t rng = 1;
+    Biquad lp, hp; double zl[2] {}, zh[2] {};
+
+    Biquad rbj (bool high, double f, double q) const
+    {
+        const double w = 2 * kPi * f / fs, cw = std::cos (w), al = std::sin (w) / (2 * q), a0 = 1 + al;
+        const double b1 = high ? -(1 + cw) : (1 - cw), b0 = high ? (1 + cw) / 2 : (1 - cw) / 2;
+        return { b0 / a0, b1 / a0, b0 / a0, -2 * cw / a0, (1 - al) / a0 };
+    }
+    static inline double run (const Biquad& c, double* z, double x) noexcept
+    {
+        const double o = c.b0 * x + z[0];
+        z[0] = c.b1 * x - c.a1 * o + z[1];
+        z[1] = c.b2 * x - c.a2 * o;
+        return o;
     }
 };
 } // namespace eqp
