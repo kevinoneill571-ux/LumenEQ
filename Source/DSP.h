@@ -2,6 +2,7 @@
 #include <juce_core/juce_core.h>
 #include <cmath>
 #include <algorithm>
+#include "EQPCircuit.h"
 
 // Shared filter maths for the audio thread and the editor's curve display.
 namespace lumen
@@ -134,27 +135,46 @@ inline int cutStages (Kind kind, double f, double q, int slope, double fs, Coeff
     return c;
 }
 
-// Pultec-style passive programme EQ. The low attenuation shelf sits higher in frequency and is
-// broader than the boost, so boost + atten together gives the classic low bump followed by a dip.
-inline int pultecStages (const BandSettings& s, double dynLow, double dynHigh, double fs, Coeffs* out)
+// EQP-1A programme equaliser, modelled from the schematic (see EQPCircuit.h).
+// Lumen extensions: LF positions 200/400/800 Hz, the bandwidth knob also tightening/broadening the
+// low band (no effect at its centre setting, 5, where the original has none either), and the high
+// cut. Dynamics move the boost knobs (dB converted at the panel's nominal dB-per-step).
+inline eqp::Settings pultecCircuitSettings (const BandSettings& s, double dynLow, double dynHigh)
 {
-    // Always six stages (0 dB / bypassed stages are identity) so filter state stays aligned while modulating.
-    const double lf = pultecLF[s.pLF];
-    const double lb = std::max (0.0, pultecLowBoostDb (s.pLB) + dynLow), la = pultecLowAttDb (s.pLA);
-    const double lq = pultecLowQScale (s.pHBW);
-    out[0] = design (Kind::LS, lf * 1.6, lb, 0.75 * lq, fs);
-    out[1] = design (Kind::LS, lf * 2.8, -la, 0.42 * lq, fs);
-    const double hb = std::max (0.0, pultecHiBoostDb (s.pHB) + dynHigh);
-    out[2] = design (Kind::Peak, pultecHF[s.pHF], hb, pultecBwQ (s.pHBW), fs);
-    out[3] = design (Kind::HS, pultecHAF[s.pHAF] * 0.75, -pultecHiAttDb (s.pHA), 0.6, fs);
-    // High cut: fixed 24 dB/oct Butterworth, set only by its own frequency knob.
-    out[4] = out[5] = Coeffs{};
+    eqp::Settings e;
+    e.lfHz      = pultecLF[juce::jlimit (0, (int) std::size (pultecLF) - 1, s.pLF)];
+    e.hf        = juce::jlimit (0, 6, s.pHF);
+    e.haf       = juce::jlimit (0, 2, s.pHAF);
+    e.lowBoost  = std::clamp ((double) s.pLB + dynLow / 1.35, 0.0, 10.0);
+    e.lowAtten  = std::clamp ((double) s.pLA, 0.0, 10.0);
+    e.highBoost = std::clamp ((double) s.pHB + dynHigh / 1.8, 0.0, 10.0);
+    e.highAtten = std::clamp ((double) s.pHA, 0.0, 10.0);
+    e.bandwidth = std::clamp ((double) s.pHBW, 0.0, 10.0);
+    e.lowSpread = pultecLowQScale (s.pHBW);
+    return e;
+}
+
+// High cut: fixed 24 dB/oct Butterworth, set only by its own frequency knob. Always two stages.
+inline int pultecCutStages (const BandSettings& s, double fs, Coeffs* out)
+{
+    out[0] = out[1] = Coeffs{};
     if (hiCutActive (s.pHC) && s.pHC < fs * 0.49)
     {
-        out[4] = design (Kind::LP, s.pHC, 0, 0.5412, fs);
-        out[5] = design (Kind::LP, s.pHC, 0, 1.3066, fs);
+        out[0] = design (Kind::LP, s.pHC, 0, 0.5412, fs);
+        out[1] = design (Kind::LP, s.pHC, 0, 1.3066, fs);
     }
-    return 6;
+    return 2;
+}
+
+// The unit's response as biquads: the network's exact transfer function (what the curve display
+// draws). Audio runs the time-domain circuit simulation instead; both agree within a fraction of a dB.
+inline int pultecStages (const BandSettings& s, double dynLow, double dynHigh, double fs, Coeffs* out)
+{
+    constexpr int eqpSections = maxStages - 2;
+    eqp::Biquad bq[eqpSections];
+    eqp::design (pultecCircuitSettings (s, dynLow, dynHigh), fs, bq, eqpSections);
+    for (int i = 0; i < eqpSections; ++i) out[i] = { bq[i].b0, bq[i].b1, bq[i].b2, bq[i].a1, bq[i].a2 };
+    return eqpSections + pultecCutStages (s, fs, out + eqpSections);
 }
 
 // Builds the cascade for a band; dynDb is the current dynamic gain offset.

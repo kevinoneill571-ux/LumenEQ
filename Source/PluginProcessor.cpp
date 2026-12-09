@@ -152,6 +152,16 @@ void LumenEQProcessor::prepareToPlay (double sr, int maxBlock)
     sampleRate = sr;
     dry.setSize (2, maxBlock);
     monoTmp.assign ((size_t) maxBlock, 0.f);
+    // EQP-1A circuit simulation runs at >= 176.4 kHz: 4x at 44.1/48k, 2x at 88.2/96k
+    pultecOSFactor = sr < 64000.0 ? 2 : sr < 128000.0 ? 1 : 0;
+    for (auto& s : state)
+        for (int c = 0; c < 2; ++c)
+        {
+            s.os[c] = std::make_unique<juce::dsp::Oversampling<float>> (1, (size_t) pultecOSFactor,
+                          juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, true);
+            s.os[c]->initProcessing (8);   // processPultec works in 8-sample slices
+            s.sim[c].prepare (sr * (1 << pultecOSFactor));
+        }
     for (auto& s : state) s.reset();
     outSmooth.reset (sr, 0.03);
     outSmooth.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (outGain->load()));
@@ -273,8 +283,10 @@ void LumenEQProcessor::processBand (int b, const BandSettings& s, juce::AudioBuf
         default: break;
     }
 
+    const bool pultec = s.shape == Shape::Pultec;
     auto filterRange = [&] (int start, int len)
     {
+        if (pultec) { processPultec (st, s, chans, chIdx, nc, start, len); return; }
         for (int c = 0; c < nc; ++c)
         {
             auto& z = st.z[chIdx[c]];
@@ -285,7 +297,8 @@ void LumenEQProcessor::processBand (int b, const BandSettings& s, juce::AudioBuf
     auto rebuild = [&] (double dynDb)
     {
         const int before = st.nStages;
-        st.nStages = buildStages (s, dynDb, sampleRate, st.c);
+        if (pultec) st.pultecDyn = dynDb;   // the circuit simulation picks it up; only the high cut is biquads
+        st.nStages = pultec ? pultecCutStages (s, sampleRate, st.c) : buildStages (s, dynDb, sampleRate, st.c);
         if (st.nStages != before) std::memset (st.z, 0, sizeof (st.z));
     };
 
@@ -333,6 +346,61 @@ void LumenEQProcessor::processBand (int b, const BandSettings& s, juce::AudioBuf
 
     if (ms)
         for (int i = 0; i < n; ++i) { const float m = L[i], sd = R[i]; L[i] = m + sd; R[i] = m - sd; }
+}
+
+// EQP-1A: the passive network simulated in the time domain (eqp::CircuitSim), oversampled so the
+// top octave lands where the circuit puts it. Pots are smoothed over ~15 ms and applied every 8
+// samples; with every boost/atten at zero the unit crossfades to the dry signal (the IN/OUT key).
+void LumenEQProcessor::processPultec (BandState& st, const BandSettings& s, float* const* chans, const int* chIdx, int nc, int start, int len)
+{
+    const double dynLow = s.dynTarget == 0 ? st.pultecDyn : 0.0, dynHigh = s.dynTarget == 1 ? st.pultecDyn : 0.0;
+    auto target = pultecCircuitSettings (s, dynLow, dynHigh);
+    const double tgt[5] { target.lowBoost, target.lowAtten, target.highBoost, target.highAtten, target.bandwidth };
+    const bool active = s.pLB > 0 || s.pLA > 0 || s.pHB > 0 || s.pHA > 0 || std::abs (st.pultecDyn) > 1e-6;
+    const double mixStep = 1.0 / (0.02 * sampleRate);
+
+    constexpr int sub = 8;
+    float dryTmp[sub];
+    for (int pos = start; pos < start + len; pos += sub)
+    {
+        const int m = std::min (sub, start + len - pos);
+        const double a = st.knobsValid ? 1.0 - std::exp (-m / (0.015 * sampleRate)) : 1.0;
+        for (int k = 0; k < 5; ++k)
+        {
+            st.knobs[k] += (tgt[k] - st.knobs[k]) * a;
+            if (std::abs (tgt[k] - st.knobs[k]) < 1e-4) st.knobs[k] = tgt[k];   // settle exactly
+        }
+        st.knobsValid = true;
+        auto cur = target;
+        cur.lowBoost = st.knobs[0]; cur.lowAtten = st.knobs[1]; cur.highBoost = st.knobs[2]; cur.highAtten = st.knobs[3]; cur.bandwidth = st.knobs[4];
+
+        const double mix0 = st.mix;
+        double mix1 = mix0;
+        for (int c = 0; c < nc; ++c)
+        {
+            const int ch = chIdx[c];
+            float* d = chans[c] + pos;
+            std::memcpy (dryTmp, d, sizeof (float) * (size_t) m);
+            st.sim[ch].set (cur);
+            juce::dsp::AudioBlock<float> blk (&d, 1, (size_t) m);
+            auto up = st.os[ch]->processSamplesUp (blk);
+            float* u = up.getChannelPointer (0);
+            for (size_t i = 0; i < up.getNumSamples(); ++i) u[i] = (float) st.sim[ch].process (u[i]);
+            st.os[ch]->processSamplesDown (blk);
+
+            double mx = mix0;
+            for (int i = 0; i < m; ++i)
+            {
+                mx = active ? std::min (1.0, mx + mixStep) : std::max (0.0, mx - mixStep);
+                const float w = (float) mx;
+                float y = dryTmp[i] + w * (d[i] - dryTmp[i]);
+                if (st.nStages > 0) y = runCascade (st.c, st.nStages, st.z[ch], y);
+                d[i] = y;
+            }
+            mix1 = mx;
+        }
+        st.mix = mix1;
+    }
 }
 
 // Fortify: a console-style "one button" colour stage, applied at the input before the EQ.

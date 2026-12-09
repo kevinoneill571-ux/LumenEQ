@@ -108,7 +108,19 @@ private:
         double detZ[2] {}, detPow = 0, env = 0;
         lumen::BandSettings last;
         bool valid = false;
-        void reset() { std::memset (z, 0, sizeof (z)); detZ[0] = detZ[1] = 0; detPow = 0; env = 0; valid = false; }
+
+        // EQP-1A shape: circuit simulation per channel, oversampled, plus IN/OUT crossfade
+        eqp::CircuitSim sim[2];
+        std::unique_ptr<juce::dsp::Oversampling<float>> os[2];
+        double pultecDyn = 0, knobs[5] {}, mix = 0;
+        bool knobsValid = false;
+
+        void reset()
+        {
+            std::memset (z, 0, sizeof (z)); detZ[0] = detZ[1] = 0; detPow = 0; env = 0; valid = false;
+            for (int c = 0; c < 2; ++c) { sim[c].reset(); if (os[c] != nullptr) os[c]->reset(); }
+            pultecDyn = 0; knobsValid = false; mix = 0;
+        }
     };
     std::array<BandState, lumen::numSlots> state;
 
@@ -118,6 +130,8 @@ private:
     std::vector<float> monoTmp;
 
     void processBand (int b, const lumen::BandSettings& s, juce::AudioBuffer<float>& buf, int numSamples, int numCh);
+    void processPultec (BandState& st, const lumen::BandSettings& s, float* const* chans, const int* chIdx, int nc, int start, int len);
+    int  pultecOSFactor = 2;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (LumenEQProcessor)
 };

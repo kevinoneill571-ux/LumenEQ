@@ -1489,6 +1489,14 @@ LumenEQEditor::LumenEQEditor (LumenEQProcessor& p)
             proc.setParam (LumenEQProcessor::pid (vintageBand, "phbw"), 0.f);
             proc.setParam (LumenEQProcessor::pid (vintageBand, "phc"), 8000.f);
         }
+        if (t.contains ("eqp"))    // classic trick: 60 Hz boost 8 + atten 6, 10 kHz boost 6, 20 kHz atten 3
+        {
+            proc.setParam (LumenEQProcessor::pid (vintageBand, "plf"), 2.f);
+            proc.setParam (LumenEQProcessor::pid (vintageBand, "plb"), 8.f);
+            proc.setParam (LumenEQProcessor::pid (vintageBand, "pla"), 6.f);
+            proc.setParam (LumenEQProcessor::pid (vintageBand, "phb"), 6.f);
+            proc.setParam (LumenEQProcessor::pid (vintageBand, "pha"), 3.f);
+        }
     }
    #endif
     lastTime = juce::Time::getMillisecondCounterHiRes();

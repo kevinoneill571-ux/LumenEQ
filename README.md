@@ -2,8 +2,27 @@
 
 A parametric/dynamic EQ plugin (AU, VST3, Standalone) built with JUCE 8.
 
-- **Vintage page** (default): stainless-steel rack unit with a passive "EQP" style low/high shelf section and the **Fortify** harmonic-character button.
+- **Vintage page** (default): stainless-steel rack unit modelled on the Pulse Techniques EQP-1A program equalizer, plus the **Fortify** harmonic-character button.
 - **Graphic EQ page**: up to 12 bands with bells, shelves, cuts, notch, tilt and band-pass, per-band M/S placement, and optional dynamic EQ (enable with the global **Dynamics** toggle).
+
+## The EQP-1A model
+
+The vintage unit simulates the EQP-1A's passive network from its schematic, component for component
+(selector capacitors, the HF boost inductors, the 10k/100k log and 10k/1k/2.5k linear pots, source and
+load), in the time domain and oversampled to at least 176.4 kHz, so the response follows the circuit
+right up to 20 kHz and turning a knob behaves like turning the real pot. With every control at zero
+the unit is bit-transparent (the IN/OUT key). Lumen extras on top of the original: LF positions
+200/400/800 Hz, the bandwidth knob also shaping the low band (no effect at its centre setting) and
+the high cut; at their defaults the unit behaves exactly like the original.
+
+- `Source/EQPCircuit.h`: the network (exact transfer function for the display, and the simulation)
+- `tools/eqp_circuit.py`: independent reference model used to check both
+- `tests/EQPRenderTest.cpp`: renders through the real plug-in and checks response vs the circuit
+  (44.1/48/96 kHz), click-free knob sweeps, transparency at zero and CPU:
+  `cmake -S . -B build-test -DLUMEN_BUILD_TESTS=ON && cmake --build build-test --target LumenEQRenderTest`
+- `docs/eqp-curves.png`: the factory-sheet curve families measured through the plug-in
+
+![EQP curves](docs/eqp-curves.png)
 
 ## Build (macOS)
 
