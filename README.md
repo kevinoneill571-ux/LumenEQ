@@ -2,7 +2,7 @@
 
 A parametric/dynamic EQ plugin (AU, VST3, Standalone) built with JUCE 8.
 
-- **Vintage page** (default): stainless-steel rack unit modelled on the Pulse Techniques EQP-1A program equalizer, plus the **Fortify** harmonic-character button.
+- **Vintage page** (default): stainless-steel rack unit modelled on the Pulse Techniques EQP-1A program equalizer, plus the **Fortify** harmonic-character button. An **OUTPUT** knob on the faceplate (-24 to +24 dB, same control as the header's OUT bar) trims the overall level after boosting.
 - **Graphic EQ page**: up to 12 bands with bells, shelves, cuts, notch, tilt and band-pass, per-band M/S placement, and optional dynamic EQ (enable with the global **Dynamics** toggle).
 
 ## The EQP-1A model

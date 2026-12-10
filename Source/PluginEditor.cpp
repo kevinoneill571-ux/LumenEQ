@@ -427,6 +427,11 @@ public:
                                             std::vector<float> { hiCutToPos (3000), hiCutToPos (5000), hiCutToPos (8000),
                                                                  hiCutToPos (12000), hiCutToPos (20000), 1.f });
         addAndMakeVisible (*hiCut);
+        // Overall output level after the EQ and amp, so a big boost can be brought back down (or pushed up).
+        // Same "out" parameter as the header's OUT bar, so the two always agree.
+        output = std::make_unique<RackKnob> (proc, "out", "OUTPUT", juce::StringArray { "-24", "0", "+24" }, 22.f, this);
+        output->slider.setTooltip ("Output gain (-24 to +24 dB)");
+        addAndMakeVisible (*output);
 
         target  = mk ("dyntarget", "TARGET", { "LOW", "HIGH" }, 22);
         thresh  = mk ("thresh", "THRESHOLD", { "-80", "-60", "-40", "-20", "0" }, 22);
@@ -492,6 +497,7 @@ public:
         highFreq->placeAt ({ (colX (2) + colX (3)) / 2, mainR.getY() + 262 });
         hiCut->placeAt ({ colX (4), mainR.getY() + 120 });
         attenSel->placeAt ({ colX (4), mainR.getY() + 262 });
+        output->placeAt ({ face.getX() + 105, mainR.getY() + 146 });
         lampPos = { face.getX() + 52, mainR.getY() + 236 };
         fortifyButton.setBounds (Rectangle<int> (76, 28).withCentre ({ divX, mainR.getY() + 174 }));
         inSwitch.setBounds (face.getX() + 116 - 18, mainR.getY() + 236 - 30, 36, 60);
@@ -530,7 +536,7 @@ public:
 private:
     static constexpr int ear = 38;
     LumenEQProcessor& proc;
-    std::unique_ptr<RackKnob> lowBoost, lowAtten, highBoost, highAtten, lowFreq, bandwidth, highFreq, attenSel, hiCut;
+    std::unique_ptr<RackKnob> lowBoost, lowAtten, highBoost, highAtten, lowFreq, bandwidth, highFreq, attenSel, hiCut, output;
     std::unique_ptr<RackKnob> target, thresh, ratio, range, attack, release;
     BatSwitch inSwitch, ampSwitch, dynSwitch;
     FortifyButton fortifyButton;
